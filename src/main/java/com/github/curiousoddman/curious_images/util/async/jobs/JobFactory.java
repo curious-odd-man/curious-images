@@ -9,6 +9,7 @@ import com.github.curiousoddman.curious_images.domain.ai.ClipTextEncoder;
 import com.github.curiousoddman.curious_images.domain.ai.FaceAligner;
 import com.github.curiousoddman.curious_images.domain.ai.ModelDownloadJob;
 import com.github.curiousoddman.curious_images.domain.ai.ModelPaths;
+import com.github.curiousoddman.curious_images.domain.ai.OnnxModelRegistry;
 import com.github.curiousoddman.curious_images.domain.ai.PersonClusteringService;
 import com.github.curiousoddman.curious_images.domain.ai.RetinaFaceDetector;
 import com.github.curiousoddman.curious_images.domain.ai.VideoFrameSampler;
@@ -99,6 +100,7 @@ public class JobFactory {
     private final MediaMetadataEditRepository mediaMetadataEditRepository;
     private final CustomAlbumPhotoRepository  customAlbumPhotoRepository;
     private final SceneGroupingService        sceneGroupingService;
+    private final OnnxModelRegistry           onnxModelRegistry;
 
     public ImportJob createImportJob(List<String> paths) {
         return new ImportJob(
@@ -171,7 +173,8 @@ public class JobFactory {
                 aiConfig.getVideoFrameSampleCount(),
                 aiConfig.getVideoFrameSampleInterval(),
                 clipTextEncoder,
-                photoTagRepository
+                photoTagRepository,
+                onnxModelRegistry
         );
     }
 
