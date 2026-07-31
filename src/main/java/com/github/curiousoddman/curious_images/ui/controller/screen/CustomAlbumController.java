@@ -144,7 +144,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
         runOnDaemonThread("LoadCustomAlbum", () -> {
             Optional<CustomAlbumRecord>  albumOpt = customAlbumRepository.findById(albumId);
-            List<CustomAlbumPhotoRecord> rows     = new ArrayList<>(customAlbumPhotoRepository.findByAlbumId(albumId));
+            List<CustomAlbumPhotoRecord> rows     = customAlbumPhotoRepository.findByAlbumId(albumId);
 
             runOnFxThread(() -> {
                 if (myGeneration != gridController.currentChange() || albumId != currentAlbumId) {
@@ -227,18 +227,19 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     // ── Refined view ────────────────────────────────────────────────────────
 
     private void renderRefined() {
-        List<Long> photoIds = currentPhotoRows.stream()
-                                              .filter(r -> r.getState() == PhotoRefinementState.YES.getDbValue())
-                                              .map(CustomAlbumPhotoRecord::getPhotoId)
-                                              .toList();
-        if (photoIds.isEmpty()) {
-            gridController.populatePhotoGrid(List.of());
-            return;
-        }
         long myGeneration = gridController.initiateChange();
         runOnDaemonThread("LoadCustomAlbumRefinedPhotos", () -> {
+            List<Long> photoIds = currentPhotoRows.stream()
+                                                  .filter(r -> r.getState() == PhotoRefinementState.YES.getDbValue())
+                                                  .map(CustomAlbumPhotoRecord::getPhotoId)
+                                                  .toList();
+
             List<Media> photos = sortedByCaptureDate(mediaRepository.findMediaByIdIn(photoIds));
             runOnFxThread(() -> {
+                if (photoIds.isEmpty()) {
+                    gridController.populatePhotoGrid(List.of());
+                    return;
+                }
                 if (myGeneration != gridController.currentChange()) {
                     return;
                 }
