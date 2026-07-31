@@ -196,11 +196,12 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         TriageController             controller = loaded.controller();
 
         Stage stage = new Stage();
+        stage.setFullScreen(true);
         stage.setTitle("Triage — " + albumNameLabel.getText());
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.initOwner(triageButton.getScene()
                                     .getWindow());
-        Scene scene = new Scene(loaded.parent(), 900, 650);
+        Scene scene = new Scene(loaded.parent());
         ThemeManager.register(scene);
         stage.setScene(scene);
         controller.setStage(stage);

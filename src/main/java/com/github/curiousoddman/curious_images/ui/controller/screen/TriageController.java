@@ -16,6 +16,7 @@ import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.ClipboardContent;
@@ -93,8 +94,8 @@ public class TriageController implements Initializable {
     /**
      * photoId -> its tile node in the current group, so a drop/shortcut can remove just that one tile.
      */
-    private final Map<Long, javafx.scene.Node> tileNodes = new HashMap<>();
-    private       ResourceBundle               gridCellResources;
+    private final Map<Long, Node> tileNodes = new HashMap<>();
+    private       ResourceBundle  gridCellResources;
 
     public void setStage(Stage stage) {
         this.stage = stage;
@@ -150,7 +151,7 @@ public class TriageController implements Initializable {
         for (CustomAlbumPhotoRecord row : rows) {
             GridCellData data = dataById.get(row.getPhotoId());
             if (data != null) {
-                javafx.scene.Node tile = buildDraggableTile(row.getPhotoId(), data);
+                Node tile = buildDraggableTile(row.getPhotoId(), data);
                 tileNodes.put(row.getPhotoId(), tile);
                 tilesPane.getChildren()
                          .add(tile);
@@ -163,7 +164,7 @@ public class TriageController implements Initializable {
         }
     }
 
-    private javafx.scene.Node buildDraggableTile(long photoId, GridCellData data) {
+    private Node buildDraggableTile(long photoId, GridCellData data) {
         LoadedFxml<GridCellController> loaded         = fxmlLoader.load(FxmlView.PHOTO_CELL, gridCellResources);
         GridCellController             cellController = loaded.controller();
         cellController.bindThumbnailSize(new SimpleDoubleProperty(TILE_SIZE));
@@ -256,7 +257,7 @@ public class TriageController implements Initializable {
             customAlbumPhotoRepository.updateState(albumId, photoId, newState);
             eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
             runOnFxThread(() -> {
-                javafx.scene.Node tile = tileNodes.remove(photoId);
+                Node tile = tileNodes.remove(photoId);
                 if (tile != null) {
                     tilesPane.getChildren()
                              .remove(tile);
