@@ -595,3 +595,22 @@ FontIcon {
     -fx-font-size: 11px;
     -fx-text-fill: -text-secondary;
 }
+
+/* ---- Keyboard shortcut settings tab (SettingsController, general-purpose ShortcutRegistry) ----
+   Warning text uses -danger (this theme's only concession to a non-grayscale color, same as the
+   -danger usages already elsewhere in this file) rather than the monochrome ramp used for
+   refinement states — a conflict warning needs to read as "something's wrong", not as data. */
+.shortcut-conflict-warning {
+    -fx-text-fill: -danger;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.shortcut-row-highlight {
+    -fx-background-color: derive(-danger, 90%);
+    -fx-background-radius: 4;
+}
+.shortcut-recording {
+    -fx-border-color: -accent;
+    -fx-border-width: 2;
+    -fx-background-color: -bg-hover;
+}

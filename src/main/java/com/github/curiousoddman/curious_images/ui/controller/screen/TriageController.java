@@ -1,10 +1,12 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumPhotoRecord;
+import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry;
 import com.github.curiousoddman.curious_images.event.model.CustomAlbumUpdatedEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.PhotoRefinementState;
+import com.github.curiousoddman.curious_images.model.ShortcutAction;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.SceneGroupRepository;
@@ -20,7 +22,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
@@ -63,6 +64,7 @@ public class TriageController implements Initializable {
     private final MediaRepository            mediaRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
     private final SceneGroupRepository       sceneGroupRepository;
+    private final ShortcutRegistry           shortcutRegistry;
     private final ApplicationEventPublisher  eventPublisher;
 
     @FXML
@@ -71,6 +73,8 @@ public class TriageController implements Initializable {
     public Label     progressLabel;
     @FXML
     public Button    nextGroupButton;
+    @FXML
+    public Label     shortcutHintLabel;
     @FXML
     public FlowPane  tilesPane;
     @FXML
@@ -108,6 +112,16 @@ public class TriageController implements Initializable {
         wireDragTarget(targetBottomLeft, PhotoRefinementState.NO);
         wireDragTarget(targetTopRight, PhotoRefinementState.RATHER_YES);
         wireDragTarget(targetBottomRight, PhotoRefinementState.YES);
+
+        shortcutHintLabel.setText("Drag a photo to a corner, or use a shortcut — "
+                + "Rather No: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_RATHER_NO)
+                                                  .getDisplayText()
+                + "  No: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_NO)
+                                             .getDisplayText()
+                + "  Rather Yes: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_RATHER_YES)
+                                                     .getDisplayText()
+                + "  Yes: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_YES)
+                                              .getDisplayText());
     }
 
     public void init(long albumId) {
@@ -191,7 +205,7 @@ public class TriageController implements Initializable {
             e.consume();
         });
         cellNode.setOnKeyPressed(e -> {
-            PhotoRefinementState mapped = stateForShortcutKey(e.getCode());
+            PhotoRefinementState mapped = stateForShortcutEvent(e);
             if (mapped != null) {
                 applyState(photoId, mapped);
             }
@@ -200,14 +214,23 @@ public class TriageController implements Initializable {
         return cellNode;
     }
 
-    private PhotoRefinementState stateForShortcutKey(KeyCode code) {
-        return switch (code) {
-            case DIGIT1 -> PhotoRefinementState.RATHER_NO;
-            case DIGIT2 -> PhotoRefinementState.NO;
-            case DIGIT3 -> PhotoRefinementState.RATHER_YES;
-            case DIGIT4 -> PhotoRefinementState.YES;
-            default -> null;
-        };
+    private static final Map<ShortcutAction, PhotoRefinementState> TRIAGE_SHORTCUT_STATES = Map.of(
+            ShortcutAction.TRIAGE_MARK_RATHER_NO, PhotoRefinementState.RATHER_NO,
+            ShortcutAction.TRIAGE_MARK_NO, PhotoRefinementState.NO,
+            ShortcutAction.TRIAGE_MARK_RATHER_YES, PhotoRefinementState.RATHER_YES,
+            ShortcutAction.TRIAGE_MARK_YES, PhotoRefinementState.YES);
+
+    /**
+     * Matches the pressed key against every TRIAGE_* action's current (possibly user-rebound) binding.
+     */
+    private PhotoRefinementState stateForShortcutEvent(javafx.scene.input.KeyEvent event) {
+        for (var entry : TRIAGE_SHORTCUT_STATES.entrySet()) {
+            if (shortcutRegistry.resolve(entry.getKey())
+                                .match(event)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     private void wireDragTarget(StackPane target, PhotoRefinementState state) {

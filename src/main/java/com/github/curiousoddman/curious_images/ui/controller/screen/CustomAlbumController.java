@@ -2,12 +2,14 @@ package com.github.curiousoddman.curious_images.ui.controller.screen;
 
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumRecord;
+import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry;
 import com.github.curiousoddman.curious_images.event.model.CustomAlbumUpdatedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PhotoRefinementState;
+import com.github.curiousoddman.curious_images.model.ShortcutAction;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
@@ -30,7 +32,6 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -88,6 +89,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private final MediaRepository            mediaRepository;
     private final CustomAlbumRepository      customAlbumRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
+    private final ShortcutRegistry           shortcutRegistry;
 
     @FXML
     public Label        albumNameLabel;
@@ -227,19 +229,18 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     // ── Refined view ────────────────────────────────────────────────────────
 
     private void renderRefined() {
+        List<Long> photoIds = currentPhotoRows.stream()
+                                              .filter(r -> r.getState() == PhotoRefinementState.YES.getDbValue())
+                                              .map(CustomAlbumPhotoRecord::getPhotoId)
+                                              .toList();
+        if (photoIds.isEmpty()) {
+            gridController.populatePhotoGrid(List.of());
+            return;
+        }
         long myGeneration = gridController.initiateChange();
         runOnDaemonThread("LoadCustomAlbumRefinedPhotos", () -> {
-            List<Long> photoIds = currentPhotoRows.stream()
-                                                  .filter(r -> r.getState() == PhotoRefinementState.YES.getDbValue())
-                                                  .map(CustomAlbumPhotoRecord::getPhotoId)
-                                                  .toList();
-
             List<Media> photos = sortedByCaptureDate(mediaRepository.findMediaByIdIn(photoIds));
             runOnFxThread(() -> {
-                if (photoIds.isEmpty()) {
-                    gridController.populatePhotoGrid(List.of());
-                    return;
-                }
                 if (myGeneration != gridController.currentChange()) {
                     return;
                 }
@@ -410,7 +411,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         tile.setFocusTraversable(true);
         tile.setOnMouseClicked(e -> toggleTileSelection(photoId));
         tile.setOnKeyPressed(e -> {
-            PhotoRefinementState mapped = stateForDigitKey(e.getCode());
+            PhotoRefinementState mapped = stateForShortcutEvent(e);
             if (mapped != null) {
                 onTileStateChanged(photoId, mapped);
             }
@@ -421,15 +422,24 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         return tile;
     }
 
-    private PhotoRefinementState stateForDigitKey(KeyCode code) {
-        return switch (code) {
-            case DIGIT1 -> PhotoRefinementState.NO;
-            case DIGIT2 -> PhotoRefinementState.RATHER_NO;
-            case DIGIT3 -> PhotoRefinementState.UNASSIGNED;
-            case DIGIT4 -> PhotoRefinementState.RATHER_YES;
-            case DIGIT5 -> PhotoRefinementState.YES;
-            default -> null;
-        };
+    private static final Map<ShortcutAction, PhotoRefinementState> REFINE_SHORTCUT_STATES = Map.of(
+            ShortcutAction.REFINE_MARK_NO, PhotoRefinementState.NO,
+            ShortcutAction.REFINE_MARK_RATHER_NO, PhotoRefinementState.RATHER_NO,
+            ShortcutAction.REFINE_MARK_UNASSIGNED, PhotoRefinementState.UNASSIGNED,
+            ShortcutAction.REFINE_MARK_RATHER_YES, PhotoRefinementState.RATHER_YES,
+            ShortcutAction.REFINE_MARK_YES, PhotoRefinementState.YES);
+
+    /**
+     * Matches the pressed key against every REFINE_* action's current (possibly user-rebound) binding.
+     */
+    private PhotoRefinementState stateForShortcutEvent(javafx.scene.input.KeyEvent event) {
+        for (var entry : REFINE_SHORTCUT_STATES.entrySet()) {
+            if (shortcutRegistry.resolve(entry.getKey())
+                                .match(event)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     private void toggleTileSelection(long photoId) {

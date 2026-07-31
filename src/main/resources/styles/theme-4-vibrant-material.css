@@ -592,3 +592,19 @@ FontIcon {
     -fx-font-size: 11px;
     -fx-text-fill: -text-secondary;
 }
+
+/* ---- Keyboard shortcut settings tab (SettingsController, general-purpose ShortcutRegistry) ---- */
+.shortcut-conflict-warning {
+    -fx-text-fill: -danger;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.shortcut-row-highlight {
+    -fx-background-color: derive(-danger, 85%);
+    -fx-background-radius: 4;
+}
+.shortcut-recording {
+    -fx-border-color: -accent;
+    -fx-border-width: 2;
+    -fx-background-color: derive(-accent, 85%);
+}

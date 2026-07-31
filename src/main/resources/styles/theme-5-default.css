@@ -336,6 +336,10 @@ FontIcon {
     -fx-background-color: transparent;
 }
 
+/* ---- Custom-album Refined/Unrefined toggle bar (CustomAlbumController) ----
+   Scoped under .album-view-toggle-bar so this doesn't affect ToggleButtons
+   elsewhere in the app. TODO: mirror this block in the other 4 theme-*.css
+   files — only the default theme has it so far. */
 .album-view-toggle-bar .toggle-button {
     -fx-background-radius: 4;
 }
@@ -344,6 +348,9 @@ FontIcon {
     -fx-text-fill: white;
 }
 
+/* ---- Unrefined-view photo tile state coloring (CustomAlbumController) ----
+   Palette matches the uploaded styles.css this feature's mockups shipped with.
+   TODO: mirror into the other 4 theme-*.css files — default theme only so far. */
 .custom-album-photo-tile {
     -fx-border-width: 3;
     -fx-border-radius: 4;
@@ -370,6 +377,9 @@ FontIcon {
     -fx-background-radius: 8;
 }
 
+/* ---- Triage mode drag targets (TriageController) ----
+   Palette matches the uploaded styles.css this feature's mockups shipped with.
+   TODO: mirror into the other 4 theme-*.css files — default theme only so far. */
 .drag-target {
     -fx-background-color: rgba(0,0,0,0.03);
     -fx-border-color: #b5bac1;
@@ -408,4 +418,20 @@ FontIcon {
 .shortcut-hint-text {
     -fx-font-size: 11px;
     -fx-opacity: 0.7;
+}
+
+/* ---- Keyboard shortcut settings tab (SettingsController, general-purpose ShortcutRegistry) ---- */
+.shortcut-conflict-warning {
+    -fx-text-fill: #e74c3c;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.shortcut-row-highlight {
+    -fx-background-color: derive(#e74c3c, 85%);
+    -fx-background-radius: 4;
+}
+.shortcut-recording {
+    -fx-border-color: #2f7dd1;
+    -fx-border-width: 2;
+    -fx-background-color: derive(#2f7dd1, 85%);
 }

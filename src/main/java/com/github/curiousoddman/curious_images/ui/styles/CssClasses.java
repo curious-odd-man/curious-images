@@ -47,14 +47,20 @@ public class CssClasses {
     // theme-5-default.css so far, not the other 4 themes.
     public static final String STATE_BORDER_PREFIX = "state-";
     public static final String STATE_BADGE_PREFIX  = "state-badge-";
-    public static final String PHOTO_TILE          = "custom-album-photo-tile";
-    public static final String PHOTO_TILE_SELECTED = "custom-album-photo-tile-selected";
+    public static final String PHOTO_TILE           = "custom-album-photo-tile";
+    public static final String PHOTO_TILE_SELECTED  = "custom-album-photo-tile-selected";
 
     // Triage mode drag-and-drop (TriageController, Phase 7) — palette matches the uploaded
     // styles.css this feature's mockups shipped with. Default theme only so far.
     public static final String DRAG_TARGET               = "drag-target";
-    public static final String DRAG_TARGET_LABEL         = "drag-target-label";
-    public static final String DRAG_TARGET_ACTIVE        = "drag-target-active";
-    public static final String DRAG_TARGET_ACTIVE_PREFIX = "drag-target-active-";
-    public static final String DRAGGING_TILE             = "dragging-tile";
+    public static final String DRAG_TARGET_LABEL          = "drag-target-label";
+    public static final String DRAG_TARGET_ACTIVE         = "drag-target-active";
+    public static final String DRAG_TARGET_ACTIVE_PREFIX  = "drag-target-active-";
+    public static final String DRAGGING_TILE              = "dragging-tile";
+
+    // Keyboard-shortcut settings tab (SettingsController) — conflict warning + row highlight
+    // + the shortcut-capture button's "recording" state.
+    public static final String SHORTCUT_CONFLICT_WARNING = "shortcut-conflict-warning";
+    public static final String SHORTCUT_ROW_HIGHLIGHT    = "shortcut-row-highlight";
+    public static final String SHORTCUT_RECORDING        = "shortcut-recording";
 }

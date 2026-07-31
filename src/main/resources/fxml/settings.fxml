@@ -1,159 +1,199 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.CheckBox?>
-<?import javafx.scene.control.ChoiceBox?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.Spinner?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.VBox?>
-
 <!--
     Modal: Settings screen.
     Controller: SettingsController
     Bundle key in FxmlView: SETTINGS
 
-    Two kinds of controls in here:
+    First introduction of tabs to this screen — everything that used to be one flat scrolling
+    VBox is now the "General" tab, unchanged in content/behavior. "Keyboard Shortcuts" is new
+    (see the general-purpose ShortcutAction/ShortcutRegistry system).
+
+    General tab, two kinds of controls:
       • Performance / Album tuning — apply live via AiSettingsService as soon as changed.
       • Storage — staged in the text fields, only written (to a restart-required properties
         file) when "Save storage paths" is clicked.
 -->
-
-<?import javafx.collections.FXCollections?>
-<?import java.lang.String?>
 <?import com.github.curiousoddman.curious_images.ui.nodes.DurationSpinner?>
-<VBox fx:id="root" prefWidth="560.0" spacing="14.0" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.github.curiousoddman.curious_images.ui.controller.screen.SettingsController">
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ChoiceBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.*?>
+<VBox fx:id="root" spacing="14.0" prefWidth="620.0" prefHeight="560.0"
+      xmlns="http://javafx.com/javafx/17.0.12"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.github.curiousoddman.curious_images.ui.controller.screen.SettingsController">
     <padding>
-        <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
+        <Insets bottom="18.0" left="18.0" right="18.0" top="18.0"/>
     </padding>
 
-    <Label style="-fx-font-size: 16px;" styleClass="bold-label" text="Settings" />
+    <Label text="Settings" styleClass="bold-label" style="-fx-font-size: 16px;"/>
 
-    <!-- ── Section 1: Performance (live) ─────────────────────────────────── -->
-    <Label styleClass="bold-label" text="AI performance" />
-    <Label style="-fx-font-size: 11px; -fx-text-fill: gray;" text="Changes here apply immediately. Switching engine/threads reloads AI models on next use." wrapText="true" />
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
 
-    <GridPane hgap="10.0" vgap="8.0">
-        <columnConstraints>
-            <ColumnConstraints minWidth="180.0" />
-            <ColumnConstraints hgrow="ALWAYS" />
-        </columnConstraints>
+        <Tab text="General">
+            <ScrollPane fitToWidth="true">
+                <content>
+                    <VBox spacing="14.0">
+                        <padding>
+                            <Insets bottom="12.0" left="4.0" right="12.0" top="12.0"/>
+                        </padding>
 
-        <Label text="Compute engine:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-        <ChoiceBox fx:id="executionProviderChoice" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                        <!-- ── Section 1: Performance (live) ─────────────────────────────── -->
+                        <Label text="AI performance" styleClass="bold-label"/>
+                        <Label text="Changes here apply immediately. Switching engine/threads reloads AI models on next use."
+                               wrapText="true" style="-fx-font-size: 11px; -fx-text-fill: gray;"/>
 
-        <Label text="Intra-op threads:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-        <Spinner fx:id="intraOpThreadsSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <GridPane hgap="10.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="180.0"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
 
-        <Label text="Duplicate-detection threads:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-        <Spinner fx:id="dedupeThreadCountSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                            <Label text="Compute engine:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <ChoiceBox fx:id="executionProviderChoice" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
 
-        <Label text="Face-only AI pipeline:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-        <CheckBox fx:id="faceOnlyCheckBox" mnemonicParsing="false" text="Skip CLIP embeddings, detect/recognize faces only" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-      <rowConstraints>
-         <RowConstraints />
-         <RowConstraints />
-         <RowConstraints />
-         <RowConstraints />
-      </rowConstraints>
-    </GridPane>
+                            <Label text="Intra-op threads:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <Spinner fx:id="intraOpThreadsSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="1"/>
 
-    <Separator />
+                            <Label text="Duplicate-detection threads:" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                            <Spinner fx:id="dedupeThreadCountSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="2"/>
 
-    <!-- ── Section 2: Album generation tuning (live) ─────────────────────── -->
-    <Label styleClass="bold-label" text="Album generation" />
-    <Label style="-fx-font-size: 11px; -fx-text-fill: gray;" text="Affects the next time albums are (re)generated, not existing albums." wrapText="true" />
+                            <Label text="Face-only AI pipeline:" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                            <CheckBox fx:id="faceOnlyCheckBox" mnemonicParsing="false"
+                                      text="Skip CLIP embeddings, detect/recognize faces only" GridPane.columnIndex="1"
+                                      GridPane.rowIndex="3"/>
+                        </GridPane>
 
-    <GridPane hgap="10.0" vgap="8.0">
-        <columnConstraints>
-            <ColumnConstraints minWidth="180.0" />
-            <ColumnConstraints hgrow="ALWAYS" />
-        </columnConstraints>
+                        <Separator/>
 
-        <Label text="Event gap:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-      <DurationSpinner fx:id="eventGapSpinner" GridPane.columnIndex="1">
-         <defaultUnit>HOURS</defaultUnit>
-      </DurationSpinner>
+                        <!-- ── Section 2: Album generation tuning (live) ─────────────────── -->
+                        <Label text="Album generation" styleClass="bold-label"/>
+                        <Label text="Affects the next time albums are (re)generated, not existing albums."
+                               wrapText="true" style="-fx-font-size: 11px; -fx-text-fill: gray;"/>
 
-        <Label text="Min photos per event:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-        <Spinner fx:id="minEventSizeSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <GridPane hgap="10.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="180.0"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
 
-        <Label text="Min photos per location:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-        <Spinner fx:id="minLocationSizeSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                            <Label text="Event gap:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <DurationSpinner fx:id="eventGapSpinner" GridPane.columnIndex="1">
+                                <defaultUnit>HOURS</defaultUnit>
+                            </DurationSpinner>
 
-        <Label text="Min photos per similarity cluster:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-        <Spinner fx:id="minClusterSizeSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                            <Label text="Min photos per event:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <Spinner fx:id="minEventSizeSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="1"/>
 
-        <Label text="Min cluster similarity:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-        <Spinner fx:id="minClusterSimilaritySpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-      <rowConstraints>
-         <RowConstraints />
-         <RowConstraints />
-         <RowConstraints />
-         <RowConstraints />
-         <RowConstraints />
-      </rowConstraints>
-    </GridPane>
+                            <Label text="Min photos per location:" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                            <Spinner fx:id="minLocationSizeSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="2"/>
 
-    <Separator />
+                            <Label text="Min photos per similarity cluster:" GridPane.columnIndex="0"
+                                   GridPane.rowIndex="3"/>
+                            <Spinner fx:id="minClusterSizeSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="3"/>
 
-    <!-- ── Section 3: Video frame sampling (live) ────────────────────────── -->
-    <Label styleClass="bold-label" text="Video frame sampling" />
-    <Label style="-fx-font-size: 11px; -fx-text-fill: gray;" text="Affects the next AI pipeline run, not videos already processed." wrapText="true" />
+                            <Label text="Min cluster similarity:" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                            <Spinner fx:id="minClusterSimilaritySpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="4"/>
+                        </GridPane>
 
-    <GridPane hgap="10.0" vgap="8.0">
-        <columnConstraints>
-            <ColumnConstraints minWidth="180.0" />
-            <ColumnConstraints hgrow="ALWAYS" />
-        </columnConstraints>
+                        <Separator/>
 
-        <Label text="Frames sampled per video:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-        <Spinner fx:id="videoFrameSampleCountSpinner" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                        <!-- ── Section 3: Video frame sampling (live) ────────────────────── -->
+                        <Label text="Video frame sampling" styleClass="bold-label"/>
+                        <Label text="Affects the next AI pipeline run, not videos already processed."
+                               wrapText="true" style="-fx-font-size: 11px; -fx-text-fill: gray;"/>
 
-        <Label text="Min time between samples:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-        <DurationSpinner fx:id="videoFrameSampleIntervalSpinner" GridPane.columnIndex="1" GridPane.rowIndex="1" >
-            <defaultUnit>SECONDS</defaultUnit>
-        </DurationSpinner>
-      <rowConstraints>
-         <RowConstraints />
-         <RowConstraints />
-      </rowConstraints>
-    </GridPane>
+                        <GridPane hgap="10.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="180.0"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
 
-    <Separator />
+                            <Label text="Frames sampled per video:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <Spinner fx:id="videoFrameSampleCountSpinner" editable="true" GridPane.columnIndex="1"
+                                     GridPane.rowIndex="0"/>
 
-    <!-- ── Section 4: Storage (restart required) ─────────────────────────── -->
-    <Label styleClass="bold-label" text="Storage paths" />
-    <Label fx:id="restartNoticeLabel" style="-fx-font-size: 11px; -fx-text-fill: gray;" text="Requires an app restart to take effect." wrapText="true" />
+                            <Label text="Min time between samples:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <DurationSpinner fx:id="videoFrameSampleIntervalSpinner" GridPane.columnIndex="1"
+                                             GridPane.rowIndex="1">
+                                <defaultUnit>SECONDS</defaultUnit>
+                            </DurationSpinner>
+                        </GridPane>
 
-    <VBox spacing="6.0">
-        <HBox alignment="CENTER_LEFT" spacing="8.0">
-            <Label minWidth="160.0" text="Model directory:" />
-            <TextField fx:id="modelDirField" HBox.hgrow="ALWAYS" />
-        </HBox>
-        <HBox alignment="CENTER_LEFT" spacing="8.0">
-            <Label minWidth="160.0" text="Search index root:" />
-            <TextField fx:id="indexRootField" HBox.hgrow="ALWAYS" />
-        </HBox>
-        <HBox alignment="CENTER_LEFT" spacing="8.0">
-            <Label minWidth="160.0" text="Thumbnail cache dir:" />
-            <TextField fx:id="thumbnailCacheDirField" HBox.hgrow="ALWAYS" />
-        </HBox>
-        <HBox alignment="CENTER_RIGHT">
-            <Button mnemonicParsing="false" onAction="#onSaveStorageSettings" text="Save storage paths" />
-        </HBox>
-    </VBox>
+                        <Separator/>
 
-    <Separator />
+                        <!-- ── Section 4: Storage (restart required) ─────────────────────── -->
+                        <Label text="Storage paths" styleClass="bold-label"/>
+                        <Label fx:id="restartNoticeLabel" text="Requires an app restart to take effect."
+                               wrapText="true" style="-fx-font-size: 11px; -fx-text-fill: gray;"/>
+
+                        <VBox spacing="6.0">
+                            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                <Label minWidth="160.0" text="Model directory:"/>
+                                <TextField fx:id="modelDirField" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                <Label minWidth="160.0" text="Search index root:"/>
+                                <TextField fx:id="indexRootField" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                <Label minWidth="160.0" text="Thumbnail cache dir:"/>
+                                <TextField fx:id="thumbnailCacheDirField" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <HBox alignment="CENTER_RIGHT">
+                                <Button mnemonicParsing="false" onAction="#onSaveStorageSettings"
+                                        text="Save storage paths"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </content>
+            </ScrollPane>
+        </Tab>
+
+        <Tab text="Keyboard Shortcuts">
+            <VBox spacing="10.0">
+                <padding>
+                    <Insets bottom="12.0" left="4.0" right="12.0" top="12.0"/>
+                </padding>
+
+                <Label text="Click a shortcut to change it, then press the new key combination."
+                       wrapText="true" style="-fx-font-size: 11px; -fx-text-fill: gray;"/>
+                <Label fx:id="shortcutConflictWarningLabel" managed="false" visible="false" wrapText="true"
+                       styleClass="shortcut-conflict-warning"/>
+
+                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+                    <content>
+                        <VBox fx:id="shortcutsListBox" spacing="4.0">
+                            <padding>
+                                <Insets bottom="8.0" right="8.0" top="4.0"/>
+                            </padding>
+                        </VBox>
+                    </content>
+                </ScrollPane>
+            </VBox>
+        </Tab>
+
+    </TabPane>
+
+    <Separator/>
 
     <!-- ── Buttons ────────────────────────────────────────────────────────── -->
     <HBox alignment="CENTER_RIGHT" spacing="8.0">
-        <Button defaultButton="true" mnemonicParsing="false" onAction="#onClose" styleClass="bold-label" text="Done" />
+        <Button text="Done" onAction="#onClose" defaultButton="true" mnemonicParsing="false" styleClass="bold-label"/>
     </HBox>
 </VBox>
