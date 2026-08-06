@@ -19,6 +19,7 @@ import com.github.curiousoddman.curious_images.ui.controller.custom.FolderDuplic
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -54,8 +55,6 @@ import static com.github.curiousoddman.curious_images.model.DupResolveStrategy.i
 import static com.github.curiousoddman.curious_images.ui.controller.screen.SlideshowController.getImage;
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.setupDuplicateButtonHover;
 import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.size;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
  * Folder-level Duplicates tab: a list of folder pairs that share "clean" 2-folder duplicate
@@ -193,26 +192,34 @@ public class FolderDuplicatesController implements Initializable {
         // anything is attached to the live scene graph, then swapped in on the FX thread — the
         // same convention DuplicatesController#loadCurrentDuplicatesView uses for its per-media
         // cells.
-        runOnDaemonThread("LoadFolderDuplicatePair", () -> {
-            FolderDuplicateCellController aCell = loadFolderCell(pair, pair.folderAId(), pair.folderAPath());
-            FolderDuplicateCellController bCell = loadFolderCell(pair, pair.folderBId(), pair.folderBPath());
-            populateSide(aCell, pair.folderAId());
-            populateSide(bCell, pair.folderBId());
-
-            runOnFxThread(() -> {
-                folderACell = aCell;
-                folderBCell = bCell;
-                attach(folderACellContainer, aCell.container());
-                attach(folderBCellContainer, bCell.container());
-                aCell.checkBox()
-                     .selectedProperty()
-                     .addListener((o, was, isNow) -> updateActionButtonsState());
-                bCell.checkBox()
-                     .selectedProperty()
-                     .addListener((o, was, isNow) -> updateActionButtonsState());
-            });
-        });
+        Flow.begin()
+            .bg(() -> {
+                FolderDuplicateCellController aCell = loadFolderCell(pair, pair.folderAId(), pair.folderAPath());
+                FolderDuplicateCellController bCell = loadFolderCell(pair, pair.folderBId(), pair.folderBPath());
+                populateSide(aCell, pair.folderAId());
+                populateSide(bCell, pair.folderBId());
+                return new LoadedPairCells(aCell, bCell);
+            })
+            .fx(loaded -> {
+                folderACell = loaded.aCell();
+                folderBCell = loaded.bCell();
+                attach(folderACellContainer, loaded.aCell()
+                                                   .container());
+                attach(folderBCellContainer, loaded.bCell()
+                                                   .container());
+                loaded.aCell()
+                      .checkBox()
+                      .selectedProperty()
+                      .addListener((o, was, isNow) -> updateActionButtonsState());
+                loaded.bCell()
+                      .checkBox()
+                      .selectedProperty()
+                      .addListener((o, was, isNow) -> updateActionButtonsState());
+            })
+            .run();
     }
+
+    private record LoadedPairCells(FolderDuplicateCellController aCell, FolderDuplicateCellController bCell) {}
 
     private FolderDuplicateCellController loadFolderCell(FolderDuplicatePair pair, long folderId, String path) {
         FolderDuplicateCellBundle bundle = new FolderDuplicateCellBundle(
@@ -305,19 +312,21 @@ public class FolderDuplicatesController implements Initializable {
         if (relevantIds.isEmpty()) {
             return;
         }
-        runOnDaemonThread("FolderDuplicatesThumbnailUpdate", () -> {
-            Map<Long, ThumbnailRecord> thumbs = thumbnailRepository.findByPhotoIds(relevantIds);
-            for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
-                ThumbnailRecord thumbnail = entry.getValue();
-                if (!ThumbnailUtils.hasCachedFile(thumbnail)) {
-                    continue;
+        Flow.begin()
+            .bg(() -> thumbnailRepository.findByPhotoIds(relevantIds))
+            .fx(thumbs -> {
+                for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
+                    ThumbnailRecord thumbnail = entry.getValue();
+                    if (!ThumbnailUtils.hasCachedFile(thumbnail)) {
+                        continue;
+                    }
+                    ImageView tile = visiblePhotoTiles.get(entry.getKey());
+                    if (tile != null) {
+                        tile.setImage(ThumbnailUtils.loadThumbnailImage(thumbnail));
+                    }
                 }
-                ImageView tile = visiblePhotoTiles.get(entry.getKey());
-                if (tile != null) {
-                    runOnFxThread(() -> tile.setImage(ThumbnailUtils.loadThumbnailImage(thumbnail)));
-                }
-            }
-        });
+            })
+            .run();
     }
 
     // ----------------------------------------------------------------------------------------
@@ -411,14 +420,15 @@ public class FolderDuplicatesController implements Initializable {
         FolderDuplicatePair pairToResolve = activePair;
         keepSelectedButton.setDisable(true);
         deleteSelectedButton.setDisable(true);
-        runOnDaemonThread("ResolveFolderPair", () -> {
-            DuplicateResolutionService.FolderPairResult result =
-                    duplicateResolutionService.resolveFolderPair(pairToResolve, strategy, keptFolderIds);
-            if (!result.failures()
-                       .isEmpty()) {
-                PhotoFailure.displayAlert(result.failures(), detailPane);
-            }
-            runOnFxThread(this::showList);
-        });
+        Flow.begin()
+            .bg(() -> duplicateResolutionService.resolveFolderPair(pairToResolve, strategy, keptFolderIds))
+            .fx(result -> {
+                if (!result.failures()
+                           .isEmpty()) {
+                    PhotoFailure.displayAlert(result.failures(), detailPane);
+                }
+                showList();
+            })
+            .run();
     }
 }

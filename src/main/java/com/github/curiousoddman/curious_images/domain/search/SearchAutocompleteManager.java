@@ -2,6 +2,8 @@ package com.github.curiousoddman.curious_images.domain.search;
 
 import com.github.curiousoddman.curious_images.persistence.PersonRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoTagRepository;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;
 import javafx.scene.control.ListCell;
@@ -17,9 +19,6 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
  * Drives the {@code @person} / {@code #tag} suggestion popup for the library search field.
@@ -50,27 +49,28 @@ import static com.sun.javafx.util.Utils.runOnFxThread;
 @RequiredArgsConstructor
 public class SearchAutocompleteManager {
 
-    private static final int SUGGESTION_LIMIT = 8;
-    private static final String NO_MATCHES = "\u0000NO_MATCHES\u0000"; // sentinel, never a real name/tag
+    private static final int    SUGGESTION_LIMIT = 8;
+    private static final String NO_MATCHES       = "\u0000NO_MATCHES\u0000"; // sentinel, never a real name/tag
 
     // Ctrl+Space inserts this stand-in instead of a real space, so a committed multi-word name
     // stays part of the same token. Deliberately NOT matched by Java's \s or
     // Character.isWhitespace (verified: U+00A0 is excluded from both), so plain "\S*" below
     // already includes it without special-casing.
-    private static final char SPACE_MARKER = '\u00A0';
+    private static final char    SPACE_MARKER   = '\u00A0';
     // The @ or # token containing the caret: marker followed by a run of non-whitespace chars.
     private static final Pattern TOKEN_AT_CARET = Pattern.compile("([@#])(\\S*)$");
 
     private final PersonRepository   personRepository;
     private final PhotoTagRepository photoTagRepository;
 
-    private final Popup                popup          = new Popup();
-    private final ListView<String>     suggestionList = new ListView<>();
-    private final PauseTransition      debounce       = new PauseTransition(Duration.millis(150));
+    private final Popup             popup             = new Popup();
+    private final ListView<String>  suggestionList    = new ListView<>();
+    private final PauseTransition   debounce          = new PauseTransition(Duration.millis(150));
+    private final CancellationToken cancellationToken = new CancellationToken();
 
     private TextField searchField;
-    private char currentMarker;
-    private int  tokenStart = -1; // index of the @ or # in the field's text, or -1 if popup isn't tracking a token
+    private char      currentMarker;
+    private int       tokenStart = -1; // index of the @ or # in the field's text, or -1 if popup isn't tracking a token
 
     public void initialize(TextField searchField) {
         this.searchField = searchField;
@@ -94,7 +94,8 @@ public class SearchAutocompleteManager {
             }
         });
 
-        popup.getContent().add(suggestionList);
+        popup.getContent()
+             .add(suggestionList);
         popup.setAutoHide(true);
         popup.setOnAutoHide(e -> tokenStart = -1);
 
@@ -138,6 +139,7 @@ public class SearchAutocompleteManager {
         currentMarker = matcher.group(1)
                                .charAt(0);
         tokenStart = matcher.start();
+        cancellationToken.cancel(); // supersede any suggestion fetch still in flight for the old token
         debounce.playFromStart();
     }
 
@@ -155,18 +157,14 @@ public class SearchAutocompleteManager {
         String prefix = text.substring(tokenStart + 1, caret)
                             .replace(SPACE_MARKER, ' ');
         char marker = currentMarker;
-        int  requestTokenStart = tokenStart; // guard against a stale response after the token moved
 
-        runOnDaemonThread("SearchAutocomplete", () -> {
-            List<String> suggestions = marker == '@'
+        Flow.begin()
+            .cancelledBy(cancellationToken.snapshot())
+            .bg(() -> marker == '@'
                     ? personRepository.findNameSuggestions(prefix, SUGGESTION_LIMIT)
-                    : photoTagRepository.findTagSuggestions(prefix, SUGGESTION_LIMIT);
-            runOnFxThread(() -> {
-                if (tokenStart == requestTokenStart) {
-                    showSuggestions(suggestions);
-                }
-            });
-        });
+                    : photoTagRepository.findTagSuggestions(prefix, SUGGESTION_LIMIT))
+            .fx(this::showSuggestions)
+            .run();
     }
 
     private void showSuggestions(List<String> suggestions) {
@@ -236,7 +234,9 @@ public class SearchAutocompleteManager {
         }
     }
 
-    /** Inserts the Ctrl+Space stand-in character at the caret, keeping the token "open". */
+    /**
+     * Inserts the Ctrl+Space stand-in character at the caret, keeping the token "open".
+     */
     private void insertLiteralSpaceMarker() {
         int    caret = searchField.getCaretPosition();
         String text  = searchField.getText();
@@ -251,19 +251,19 @@ public class SearchAutocompleteManager {
      * token, never just a fragment of it.
      */
     private void commit(String value) {
-        String text  = searchField.getText();
+        String text = searchField.getText();
 
         // Find the end of the current token even if the caret isn't at the very end of it —
         // i.e. re-run the same "token at caret" match but anchored, then extend to any trailing
         // run of prefix/space-marker characters past the caret too.
         int tokenEnd = searchField.getCaretPosition();
         while (tokenEnd < text.length() &&
-               (!Character.isWhitespace(text.charAt(tokenEnd)) || text.charAt(tokenEnd) == SPACE_MARKER)) {
+                (!Character.isWhitespace(text.charAt(tokenEnd)) || text.charAt(tokenEnd) == SPACE_MARKER)) {
             tokenEnd++;
         }
 
         String replacement = currentMarker + "\"" + value + "\" ";
-        String updated = text.substring(0, tokenStart) + replacement + text.substring(tokenEnd);
+        String updated     = text.substring(0, tokenStart) + replacement + text.substring(tokenEnd);
         searchField.setText(updated);
         searchField.requestFocus();
         searchField.positionCaret(tokenStart + replacement.length());
@@ -272,6 +272,7 @@ public class SearchAutocompleteManager {
 
     private void hidePopup() {
         tokenStart = -1;
+        cancellationToken.cancel();
         if (popup.isShowing()) {
             popup.hide();
         }

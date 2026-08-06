@@ -15,6 +15,7 @@ import com.github.curiousoddman.curious_images.persistence.PhotoTagRepository;
 import com.github.curiousoddman.curious_images.persistence.ThumbnailRepository;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridController;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.scene.image.Image;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +31,6 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils.hasCachedFile;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Slf4j
 @Component
@@ -57,8 +56,11 @@ public class PhotoGridManager {
     }
 
     public void populate(List<Media> photos) {
-        List<GridCellData> data = createData(photos);
-        runOnFxThread(() -> gridController.populatePhotoGrid(data));
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> createData(photos))
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     public void clear() {
@@ -67,39 +69,45 @@ public class PhotoGridManager {
     }
 
     public void loadPhotosForFolder(long folderId) {
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadFolder", () -> {
-            List<Media> photos = mediaRepository.findMediaByFolderId(folderId);
-            loadSelectionResult(myGeneration, photos);
-        });
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> mediaRepository.findMediaByFolderId(folderId))
+            .bg(this::createData)
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     public void loadPhotosForTimeline(int year, int month, Integer day) {
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadTimeline", () -> {
-            List<Media> photos = mediaRepository.findByCaptureDate(year, month, day);
-            loadSelectionResult(myGeneration, photos);
-        });
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> mediaRepository.findByCaptureDate(year, month, day))
+            .bg(this::createData)
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     public void loadPhotosUndated() {
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadUndated", () -> {
-            List<Media> photos = mediaRepository.findMediaByNullCaptureDate();
-            loadSelectionResult(myGeneration, photos);
-        });
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(mediaRepository::findMediaByNullCaptureDate)
+            .bg(this::createData)
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     public void loadPhotosForAlbum(long albumId) {
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadAlbum", () -> {
-            List<Long> photoIds = albumPhotoRepository.findPhotoIdsByAlbumId(albumId);
-            List<Media> photos = photoIds.stream()
-                                         .map(mediaRepository::findMediaById)
-                                         .filter(Objects::nonNull)
-                                         .toList();
-            loadSelectionResult(myGeneration, photos);
-        });
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> {
+                List<Long> photoIds = albumPhotoRepository.findPhotoIdsByAlbumId(albumId);
+                return photoIds.stream()
+                               .map(mediaRepository::findMediaById)
+                               .filter(Objects::nonNull)
+                               .toList();
+            })
+            .bg(this::createData)
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     public List<GridCellData> createData(List<Media> photos) {
@@ -153,9 +161,4 @@ public class PhotoGridManager {
         });
     }
 
-    private void loadSelectionResult(long myGeneration, List<Media> photos) {
-        if (myGeneration == gridController.currentChange()) {
-            populate(photos);
-        }
-    }
 }

@@ -19,6 +19,7 @@ import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailR
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Scene;
@@ -59,8 +60,6 @@ import java.util.Random;
 import java.util.ResourceBundle;
 
 import static com.github.curiousoddman.curious_images.ui.controller.screen.FacePickerCellController.loadImage;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Lazy
 @Slf4j
@@ -151,47 +150,51 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
      * (kicks off background work internally).
      */
     public void loadPerson(long personId) {
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadPerson", () -> {
-            Optional<PersonRecord> opt = personRepository.findById(personId);
-            if (opt.isEmpty()) {
-                log.warn("Person {} not found", personId);
-                return;
-            }
-            PersonRecord     person     = opt.get();
-            List<FaceRecord> faces      = faceRepository.findByPersonId(personId);
-            int              startIndex = pickInitialFaceIndex(person, faces);
-
-            // Collect all photos for this person, deduplicated, ordered by capture date
-            List<Long> mediaIds = new ArrayList<>(
-                    new LinkedHashSet<>(
-                            faces.stream()
-                                 .map(FaceRecord::getMediaId)
-                                 .toList()));
-            List<Media> photos = mediaIds.stream()
-                                         .map(id -> mediaRepository.findMediaByIdIn(List.of(id)))
-                                         .flatMap(List::stream)
-                                         .filter(Objects::nonNull)
-                                         .sorted(PersonDetailController::compareByDate)
-                                         .toList();
-
-            // Thumbnails are no longer prefetched in bulk here — the virtualized grid looks them
-            // up (and triggers generation for whatever's missing) per visible row, see onRowShown.
-            Map<Integer, List<Media>> byYear = groupByYear(photos);
-
-            runOnFxThread(() -> {
-                if (myGeneration != gridController.currentChange()) {
-                    return; // a newer loadPerson() call has since superseded this one
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> {
+                Optional<PersonRecord> opt = personRepository.findById(personId);
+                if (opt.isEmpty()) {
+                    log.warn("Person {} not found", personId);
+                    return null;
                 }
-                currentPerson = person;
-                allFaces = faces;
-                currentFaceIndex = startIndex;
-                mediaByYear = byYear;
+                PersonRecord     person     = opt.get();
+                List<FaceRecord> faces      = faceRepository.findByPersonId(personId);
+                int              startIndex = pickInitialFaceIndex(person, faces);
+
+                // Collect all photos for this person, deduplicated, ordered by capture date
+                List<Long> mediaIds = new ArrayList<>(
+                        new LinkedHashSet<>(
+                                faces.stream()
+                                     .map(FaceRecord::getMediaId)
+                                     .toList()));
+                List<Media> photos = mediaIds.stream()
+                                             .map(id -> mediaRepository.findMediaByIdIn(List.of(id)))
+                                             .flatMap(List::stream)
+                                             .filter(Objects::nonNull)
+                                             .sorted(PersonDetailController::compareByDate)
+                                             .toList();
+
+                // Thumbnails are no longer prefetched in bulk here — the virtualized grid looks
+                // them up (and triggers generation for whatever's missing) per visible row, see
+                // onRowShown.
+                Map<Integer, List<Media>> byYear = groupByYear(photos);
+
+                return new LoadedPerson(person, faces, startIndex, byYear);
+            })
+            .fx(loaded -> {
+                if (loaded == null) {
+                    return;
+                }
+                currentPerson = loaded.person();
+                allFaces = loaded.faces();
+                currentFaceIndex = loaded.startIndex();
+                mediaByYear = loaded.byYear();
 
                 mergeIntoButton.setDisable(false);
-                populateProfileFields(person);
+                populateProfileFields(loaded.person());
                 refreshFacePicker();
-                buildAgeAlbumTree(byYear);
+                buildAgeAlbumTree(loaded.byYear());
                 // Select "All" (or first year) automatically
                 if (!ageAlbumTree.getRoot()
                                  .getChildren()
@@ -199,9 +202,12 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                     ageAlbumTree.getSelectionModel()
                                 .selectFirst();
                 }
-            });
-        });
+            })
+            .run();
     }
+
+    private record LoadedPerson(PersonRecord person, List<FaceRecord> faces, int startIndex,
+                                Map<Integer, List<Media>> byYear) {}
 
     // ── Profile fields ────────────────────────────────────────────────────────
 
@@ -284,16 +290,15 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         }
         String value = nameField.getText()
                                 .trim();
-        runOnDaemonThread("Commit Name", () -> {
-            try {
+        Flow.begin()
+            .bg(() -> {
                 personRepository.updateNameQuery(currentPerson.getId(), value, LocalDateTime.now())
                                 .execute();
                 currentPerson.setName(value);
                 applicationEventPublisher.publishEvent(new TreeViewUpdateEvent(this, new TreeViewUpdatePayload.PersonRename(currentPerson.getId(), value)));
-            } catch (Exception ex) {
-                log.error("Failed to save name for person {}", currentPerson.getId(), ex);
-            }
-        });
+            })
+            .onError(ex -> log.error("Failed to save name for person {}", currentPerson.getId(), ex))
+            .run();
     }
 
     private void commitDob() {
@@ -315,18 +320,16 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 return;
             }
         }
-        final LocalDate dob = parsed;
-        runOnDaemonThread("Update DoB", () -> {
-            try {
+        final LocalDate           dob    = parsed;
+        Map<Integer, List<Media>> byYear = mediaByYear; // already collected
+        Flow.begin()
+            .bg(() -> {
                 personRepository.updateDob(currentPerson.getId(), dob, LocalDateTime.now());
                 currentPerson.setDateOfBirth(dob);
-                // Rebuild age albums if DoB changed (ages recalculate)
-                Map<Integer, List<Media>> byYear = mediaByYear; // already collected
-                runOnFxThread(() -> buildAgeAlbumTree(byYear));
-            } catch (Exception ex) {
-                log.error("Failed to save DoB for person {}", currentPerson.getId(), ex);
-            }
-        });
+            })
+            .fx(() -> buildAgeAlbumTree(byYear)) // Rebuild age albums since DoB changed (ages recalculate)
+            .onError(ex -> log.error("Failed to save DoB for person {}", currentPerson.getId(), ex))
+            .run();
     }
 
     private void commitNotes() {
@@ -334,14 +337,13 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
             return;
         }
         String value = notesArea.getText();
-        runOnDaemonThread("CommitNotes", () -> {
-            try {
+        Flow.begin()
+            .bg(() -> {
                 personRepository.updateNotes(currentPerson.getId(), value, LocalDateTime.now());
                 currentPerson.setNotes(value);
-            } catch (Exception ex) {
-                log.error("Failed to save notes for person {}", currentPerson.getId(), ex);
-            }
-        });
+            })
+            .onError(ex -> log.error("Failed to save notes for person {}", currentPerson.getId(), ex))
+            .run();
     }
 
     // ── Face picker ───────────────────────────────────────────────────────────
@@ -381,7 +383,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         faceLoadIndicator.setVisible(true);
         faceImageView.setImage(null);
 
-        runOnDaemonThread("", () -> loadImage(faceImageView, faceLoadIndicator, face));
+        loadImage(faceImageView, faceLoadIndicator, face);
     }
 
     /**
@@ -472,14 +474,11 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         }
 
         long sourcePersonId = currentPerson.getId();
-        runOnDaemonThread("ApplyCoverFace", () -> {
-            try {
-                personCorrectionService.mergePerson(sourcePersonId, targetPersonId);
-                runOnFxThread(() -> loadPerson(targetPersonId));
-            } catch (Exception ex) {
-                log.error("Failed to merge person {} into {}", sourcePersonId, targetPersonId, ex);
-            }
-        });
+        Flow.begin()
+            .bg(() -> personCorrectionService.mergePerson(sourcePersonId, targetPersonId))
+            .fx(() -> loadPerson(targetPersonId))
+            .onError(ex -> log.error("Failed to merge person {} into {}", sourcePersonId, targetPersonId, ex))
+            .run();
     }
 
 // ── Age-album tree ────────────────────────────────────────────────────────
@@ -581,7 +580,11 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
 
         // FIXME: This is strange workaround. there is 1 instance of manager and 2 instances of controllers.
         // One manager cannot manage 2 controllers simultaneously. this must be unentangled.
-        gridController.populatePhotoGrid(photoGridManager.createData(toShow));
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> photoGridManager.createData(toShow))
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     private void applyCoverFace(long faceId) {
@@ -595,17 +598,16 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         }
         refreshFacePicker();
 
-        runOnDaemonThread("ApplyCoverFace", () -> {
-            try {
+        Flow.begin()
+            .bg(() -> {
                 personRepository.updateCoverFaceQuery(
                                         currentPerson.getId(), faceId, LocalDateTime.now())
                                 .execute();
                 currentPerson.setCoverFaceId(faceId);
                 log.info("Cover face for person {} set to face {}", currentPerson.getId(), faceId);
-            } catch (Exception ex) {
-                log.error("Failed to set cover face", ex);
-            }
-        });
+            })
+            .onError(ex -> log.error("Failed to set cover face", ex))
+            .run();
     }
 
     private static int compareByDate(Media a, Media b) {

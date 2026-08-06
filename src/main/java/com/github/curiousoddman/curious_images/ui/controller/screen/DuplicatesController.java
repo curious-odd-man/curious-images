@@ -20,6 +20,7 @@ import com.github.curiousoddman.curious_images.ui.controller.custom.DetailRow;
 import com.github.curiousoddman.curious_images.ui.controller.custom.DuplicateCellController;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -51,8 +52,6 @@ import java.util.stream.Collectors;
 import static com.github.curiousoddman.curious_images.model.DupResolveStrategy.isDropped;
 import static com.github.curiousoddman.curious_images.ui.controller.screen.SlideshowController.getImage;
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.setupDuplicateButtonHover;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Lazy
 @Slf4j
@@ -172,44 +171,51 @@ public class DuplicatesController implements Initializable {
         keepSelectedButton.setDisable(true);
         deleteSelectedButton.setDisable(true);
 
-        List<Pane> cells = new ArrayList<>();
-        runOnDaemonThread("LoadDuplicatesTab", () -> {
-            DuplicateGroup currentGroup = knownGroups.get(currentGroupIndex);
+        Flow.begin()
+            .bg(() -> {
+                DuplicateGroup currentGroup = knownGroups.get(currentGroupIndex);
 
-            Map<Long, Map<String, DetailRow>> allValues = getPropertiesMarkedDifferent(currentGroup);
+                Map<Long, Map<String, DetailRow>> allValues = getPropertiesMarkedDifferent(currentGroup);
 
-            List<Long> ids = new ArrayList<>();
+                List<Long> ids   = new ArrayList<>();
+                List<Pane> cells = new ArrayList<>();
 
-            List<Media> groupPhotos = currentGroup
-                    .photos()
-                    .stream()
-                    .map(MediaWithThumbnail::media)
-                    .toList();
+                List<Media> groupPhotos = currentGroup
+                        .photos()
+                        .stream()
+                        .map(MediaWithThumbnail::media)
+                        .toList();
 
-            currentGroup
-                    .photos()
-                    .forEach(pwt -> {
-                        Long id = pwt.media()
-                                     .getId();
-                        DuplicateCell duplicateCell = createDuplicateCell(pwt, allValues, groupPhotos, cells.size());
-                        visiblePhotoCells.put(id, duplicateCell.controller());
-                        cells.add(duplicateCell.pane());
-                        duplicateCell.checkBox()
-                                     .selectedProperty()
-                                     .addListener((obs, was, isNow) -> updateActionButtonsState());
-                        ThumbnailRecord thumbnail = pwt.thumbnail();
-                        if (thumbnail == null || !ThumbnailUtils.hasCachedFile(thumbnail)) {
-                            ids.add(id);
-                        }
-                    });
+                currentGroup
+                        .photos()
+                        .forEach(pwt -> {
+                            Long id = pwt.media()
+                                         .getId();
+                            DuplicateCell duplicateCell = createDuplicateCell(pwt, allValues, groupPhotos, cells.size());
+                            visiblePhotoCells.put(id, duplicateCell.controller());
+                            cells.add(duplicateCell.pane());
+                            duplicateCell.checkBox()
+                                         .selectedProperty()
+                                         .addListener((obs, was, isNow) -> updateActionButtonsState());
+                            ThumbnailRecord thumbnail = pwt.thumbnail();
+                            if (thumbnail == null || !ThumbnailUtils.hasCachedFile(thumbnail)) {
+                                ids.add(id);
+                            }
+                        });
 
-            runOnFxThread(() -> duplicateItems.setAll(cells));
-
-            if (!ids.isEmpty()) {
-                queueThumbnailGeneration(ids);
-            }
-        });
+                return new LoadedDuplicates(cells, ids);
+            })
+            .fx(loaded -> {
+                duplicateItems.setAll(loaded.cells());
+                if (!loaded.ids()
+                           .isEmpty()) {
+                    queueThumbnailGeneration(loaded.ids());
+                }
+            })
+            .run();
     }
+
+    private record LoadedDuplicates(List<Pane> cells, List<Long> ids) {}
 
     private static Map<Long, Map<String, DetailRow>> getPropertiesMarkedDifferent(DuplicateGroup currentGroup) {
         Map<Long, Map<String, DetailRow>> allValues = currentGroup
@@ -302,19 +308,21 @@ public class DuplicatesController implements Initializable {
         if (relevantIds.isEmpty()) {
             return;
         }
-        runOnDaemonThread("DuplicatesThumbnailUpdate", () -> {
-            Map<Long, ThumbnailRecord> thumbs = thumbnailRepository.findByPhotoIds(relevantIds);
-            for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
-                ThumbnailRecord thumbnail = entry.getValue();
-                if (!ThumbnailUtils.hasCachedFile(thumbnail)) {
-                    continue;
+        Flow.begin()
+            .bg(() -> thumbnailRepository.findByPhotoIds(relevantIds))
+            .fx(thumbs -> {
+                for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
+                    ThumbnailRecord thumbnail = entry.getValue();
+                    if (!ThumbnailUtils.hasCachedFile(thumbnail)) {
+                        continue;
+                    }
+                    DuplicateCellController cell = visiblePhotoCells.get(entry.getKey());
+                    if (cell != null) {
+                        cell.setThumbnail(ThumbnailUtils.loadThumbnailImage(thumbnail));
+                    }
                 }
-                DuplicateCellController cell = visiblePhotoCells.get(entry.getKey());
-                if (cell != null) {
-                    runOnFxThread(() -> cell.setThumbnail(ThumbnailUtils.loadThumbnailImage(thumbnail)));
-                }
-            }
-        });
+            })
+            .run();
     }
 
     // ----------------------------------------------------------------------------------------
@@ -362,14 +370,16 @@ public class DuplicatesController implements Initializable {
 
         keepSelectedButton.setDisable(true);
         deleteSelectedButton.setDisable(true);
-        runOnDaemonThread("", () -> {
-            DuplicateResolutionService.Result result = duplicateResolutionService.resolve(currentGroup.groupId(), toDrop, strategy);
-            if (!result.failures()
-                       .isEmpty()) {
-                PhotoFailure.displayAlert(result.failures(), dupliacteItemsVbox);
-            }
-            loadCurrentDuplicatesView();
-        });
+        Flow.begin()
+            .bg(() -> {
+                DuplicateResolutionService.Result result = duplicateResolutionService.resolve(currentGroup.groupId(), toDrop, strategy);
+                if (!result.failures()
+                           .isEmpty()) {
+                    PhotoFailure.displayAlert(result.failures(), dupliacteItemsVbox);
+                }
+                loadCurrentDuplicatesView();
+            })
+            .run();
     }
 
 // ----------------------------------------------------------------------------------------

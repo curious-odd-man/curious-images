@@ -4,6 +4,7 @@ import com.github.curiousoddman.curious_images.domain.imports.data.ImportFileIss
 import com.github.curiousoddman.curious_images.event.model.ImportStatsUpdatedEvent;
 import com.github.curiousoddman.curious_images.model.ImportJobStats;
 import com.github.curiousoddman.curious_images.persistence.ImportJobStatsRepository;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Accordion;
@@ -28,7 +29,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.size;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
@@ -106,11 +106,11 @@ public class ImportStatsController implements Initializable {
      * pane was last shown.
      */
     public void refresh() {
-        runOnDaemonThread("LoadImportStats", () -> {
-            ImportJobStats stats = importJobStatsRepository.findLast()
-                                                           .orElse(null);
-            runOnFxThread(() -> render(stats));
-        });
+        Flow.begin()
+            .bg(() -> importJobStatsRepository.findLast()
+                                              .orElse(null))
+            .fx(this::render)
+            .run();
     }
 
     /**
@@ -139,7 +139,8 @@ public class ImportStatsController implements Initializable {
             case RESCAN -> "Rescan";
         });
         rootPathsLabel.setText(String.join("\n", stats.rootPaths()));
-        statusLabel.setText(stats.status().asText());
+        statusLabel.setText(stats.status()
+                                 .asText());
         startedAtLabel.setText(stats.startedAt()
                                     .format(TIMESTAMP_FORMAT));
         LocalDateTime end = stats.finishedAt() != null ? stats.finishedAt() : LocalDateTime.now();

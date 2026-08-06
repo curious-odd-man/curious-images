@@ -10,7 +10,6 @@ import com.github.curiousoddman.curious_images.event.payload.BackgroundProcessPa
 import com.github.curiousoddman.curious_images.event.types.BackgroundProcessEventType;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
-import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.UiElement;
 import com.github.curiousoddman.curious_images.model.bundle.AddFilesBundle;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
@@ -40,6 +39,7 @@ import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.beans.InvalidationListener;
 import javafx.event.ActionEvent;
@@ -81,7 +81,6 @@ import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.concurrent.TimeUnit;
 
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
 import static com.sun.javafx.util.Utils.runOnFxThread;
 import static javafx.scene.control.ProgressIndicator.INDETERMINATE_PROGRESS;
 
@@ -350,29 +349,22 @@ public class LibraryController implements Initializable {
         libraryViewManager.showPhotoGrid();
         libraryTreeView.getSelectionModel()
                        .clearSelection();
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("Search", () -> {
-            try {
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> {
                 List<Long> photoIds = searchService.search(query, SEARCH_TOP_K);
-                List<Media> photos = photoIds.stream()
-                                             .map(mediaRepository::findMediaById)
-                                             .filter(Objects::nonNull)
-                                             .toList();
-                runOnFxThread(() -> {
-                    if (myGeneration != gridController.currentChange()) {
-                        return;
-                    }
-                    photoGridManager.populate(photos);
-                });
-            } catch (Exception e) {
+                return photoIds.stream()
+                               .map(mediaRepository::findMediaById)
+                               .filter(Objects::nonNull)
+                               .toList();
+            })
+            .bg(photoGridManager::createData)
+            .fx(gridController::populatePhotoGrid)
+            .onError(e -> {
                 log.error("Search failed for query '{}'", query, e);
-                runOnFxThread(() -> {
-                    if (myGeneration == gridController.currentChange()) {
-                        gridController.displayError(e.getMessage());
-                    }
-                });
-            }
-        });
+                gridController.displayError(e.getMessage());
+            })
+            .run();
     }
 
     @FXML

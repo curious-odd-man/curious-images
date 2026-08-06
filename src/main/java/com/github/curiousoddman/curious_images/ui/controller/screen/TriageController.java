@@ -15,6 +15,7 @@ import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellController;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridManager;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -40,9 +41,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
  * Controller for {@code triage.fxml} — triage mode (album-refinement-feature-spec.md §5): a
@@ -126,14 +124,14 @@ public class TriageController implements Initializable {
 
     public void init(long albumId) {
         this.albumId = albumId;
-        runOnDaemonThread("LoadTriageQueue", () -> {
-            List<Long> groupIds = sceneGroupRepository.findGroupIdsWithUnassignedPhotos(albumId);
-            runOnFxThread(() -> {
+        Flow.begin()
+            .bg(() -> sceneGroupRepository.findGroupIdsWithUnassignedPhotos(albumId))
+            .fx(groupIds -> {
                 pendingGroupIds = groupIds;
                 groupIndex = 0;
                 loadCurrentGroup();
-            });
-        });
+            })
+            .run();
     }
 
     private void loadCurrentGroup() {
@@ -146,17 +144,22 @@ public class TriageController implements Initializable {
         nextGroupButton.setVisible(false);
         nextGroupButton.setManaged(false);
 
-        runOnDaemonThread("LoadTriageGroup", () -> {
-            List<CustomAlbumPhotoRecord> rows = customAlbumPhotoRepository.findUnassignedByAlbumAndGroup(albumId, currentGroupId);
-            List<Long> photoIds = rows.stream()
-                                      .map(CustomAlbumPhotoRecord::getPhotoId)
-                                      .toList();
-            Map<Long, GridCellData> dataById = photoGridManager.createData(mediaRepository.findMediaByIdIn(photoIds))
-                                                               .stream()
-                                                               .collect(Collectors.toMap(GridCellData::mediaId, d -> d));
-            runOnFxThread(() -> renderGroup(rows, dataById));
-        });
+        Flow.begin()
+            .bg(() -> {
+                List<CustomAlbumPhotoRecord> rows = customAlbumPhotoRepository.findUnassignedByAlbumAndGroup(albumId, currentGroupId);
+                List<Long> photoIds = rows.stream()
+                                          .map(CustomAlbumPhotoRecord::getPhotoId)
+                                          .toList();
+                Map<Long, GridCellData> dataById = photoGridManager.createData(mediaRepository.findMediaByIdIn(photoIds))
+                                                                   .stream()
+                                                                   .collect(Collectors.toMap(GridCellData::mediaId, d -> d));
+                return new LoadedGroup(rows, dataById);
+            })
+            .fx(loaded -> renderGroup(loaded.rows(), loaded.dataById()))
+            .run();
     }
+
+    private record LoadedGroup(List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {}
 
     private void renderGroup(List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {
         tilesPane.getChildren()
@@ -276,10 +279,12 @@ public class TriageController implements Initializable {
     }
 
     private void applyState(long photoId, PhotoRefinementState newState) {
-        runOnDaemonThread("SetTriageState", () -> {
-            customAlbumPhotoRepository.updateState(albumId, photoId, newState);
-            eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
-            runOnFxThread(() -> {
+        Flow.begin()
+            .bg(() -> {
+                customAlbumPhotoRepository.updateState(albumId, photoId, newState);
+                eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
+            })
+            .fx(() -> {
                 Node tile = tileNodes.remove(photoId);
                 if (tile != null) {
                     tilesPane.getChildren()
@@ -299,20 +304,22 @@ public class TriageController implements Initializable {
                     // individually (spec §5's auto-advance applies either way).
                     advanceGroup();
                 }
-            });
-        });
+            })
+            .run();
     }
 
     @FXML
     public void onNextGroup() {
         Set<Long> remaining = Set.copyOf(tileNodes.keySet());
-        runOnDaemonThread("SkipRemainingToRatherNo", () -> {
-            if (!remaining.isEmpty()) {
-                customAlbumPhotoRepository.updateStateBulk(albumId, remaining, PhotoRefinementState.RATHER_NO);
-                eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
-            }
-            runOnFxThread(this::advanceGroup);
-        });
+        Flow.begin()
+            .bg(() -> {
+                if (!remaining.isEmpty()) {
+                    customAlbumPhotoRepository.updateStateBulk(albumId, remaining, PhotoRefinementState.RATHER_NO);
+                    eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
+                }
+            })
+            .fx(this::advanceGroup)
+            .run();
     }
 
     private void advanceGroup() {

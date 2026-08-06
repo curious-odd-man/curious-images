@@ -3,23 +3,30 @@ package com.github.curiousoddman.curious_images.ui.controller.services;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.util.CollectionUtils;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 
 public class PhotoGridModel {
-    private final AtomicLong generation = new AtomicLong();
+    private final CancellationToken cancellationToken = new CancellationToken();
 
     private List<GridCellData> cells     = List.of();
     private Map<Long, Integer> cellIndex = Map.of();
 
-    public long nextGeneration() {
-        return generation.incrementAndGet();
+    /**
+     * Invalidates any snapshot taken before this call (superseding whatever load or row-show was
+     * in flight) and returns a fresh, valid one for the new unit of work.
+     */
+    public CancellationToken.Snapshot invalidate() {
+        return cancellationToken.cancelAndSnapshot();
     }
 
-    public long generation() {
-        return generation.get();
+    /**
+     * A snapshot of the current state, for guards that just need to detect later invalidation.
+     */
+    public CancellationToken.Snapshot snapshot() {
+        return cancellationToken.snapshot();
     }
 
     public void setCells(List<GridCellData> cells) {
@@ -30,7 +37,7 @@ public class PhotoGridModel {
     public void clear() {
         cells = List.of();
         cellIndex = Map.of();
-        nextGeneration();
+        invalidate();
     }
 
     public List<GridCellData> cells() {

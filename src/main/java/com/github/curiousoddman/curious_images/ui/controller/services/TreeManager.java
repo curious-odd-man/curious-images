@@ -21,6 +21,7 @@ import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.PersonRepository;
 import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.collections.ObservableList;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
@@ -39,7 +40,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Slf4j
@@ -230,17 +230,14 @@ public class TreeManager {
     @EventListener
     public void onLibraryDataUpdated(LibraryUpdatedEvent event) {
         log.info("Rebuilding library tree");
-        runOnDaemonThread("UpdateLibraryData", () -> {
-            List<TreeItem<LibraryTreeNode>> folderItems   = buildImportRootItems();
-            List<TreeItem<LibraryTreeNode>> timelineItems = buildTimelineItems();
-            List<TreeItem<LibraryTreeNode>> albumItems    = buildAlbumItems();
-            List<TreeItem<LibraryTreeNode>> personItems   = buildPersonItems();
-
-            runOnFxThread(() -> {
+        Flow.begin()
+            .bg(() -> new BuiltTreeSections(
+                    buildImportRootItems(), buildTimelineItems(), buildAlbumItems(), buildPersonItems()))
+            .fx(built -> {
                 TreeItem<LibraryTreeNode> foldersRoot = new TreeItem<>(
                         new LibraryTreeNode("Folders", null, LibraryTreeNode.NodeType.FOLDERS_ROOT));
                 foldersRoot.getChildren()
-                           .setAll(folderItems);
+                           .setAll(built.folderItems());
                 foldersRoot.getChildren()
                            .add(buildImportStatsItem());
                 foldersRoot.setExpanded(true);
@@ -248,19 +245,19 @@ public class TreeManager {
                 TreeItem<LibraryTreeNode> timelineRoot = new TreeItem<>(
                         new LibraryTreeNode("Timeline", null, LibraryTreeNode.NodeType.TIMELINE_ROOT));
                 timelineRoot.getChildren()
-                            .setAll(timelineItems);
+                            .setAll(built.timelineItems());
                 timelineRoot.setExpanded(false);
 
                 TreeItem<LibraryTreeNode> albumsRoot = new TreeItem<>(
                         new LibraryTreeNode("Albums", null, LibraryTreeNode.NodeType.ALBUMS_ROOT));
                 albumsRoot.getChildren()
-                          .setAll(albumItems);
+                          .setAll(built.albumItems());
                 albumsRoot.setExpanded(false);
 
                 TreeItem<LibraryTreeNode> personsRoot = new TreeItem<>(
                         new LibraryTreeNode("People", null, LibraryTreeNode.NodeType.PERSONS_ROOT));
                 personsRoot.getChildren()
-                           .setAll(personItems);
+                           .setAll(built.personItems());
                 personsRoot.setExpanded(false);
 
                 // Pure grouping node (like albumsRoot above) with two selectable children: the
@@ -280,9 +277,14 @@ public class TreeManager {
                 invisibleRoot.getChildren()
                              .setAll(foldersRoot, timelineRoot, albumsRoot, personsRoot, duplicatesRoot);
                 libraryTreeView.setRoot(invisibleRoot);
-            });
-        });
+            })
+            .run();
     }
+
+    private record BuiltTreeSections(List<TreeItem<LibraryTreeNode>> folderItems,
+                                     List<TreeItem<LibraryTreeNode>> timelineItems,
+                                     List<TreeItem<LibraryTreeNode>> albumItems,
+                                     List<TreeItem<LibraryTreeNode>> personItems) {}
 
     /**
      * Refreshes the Albums and People sections of the tree when the AI pipeline completes.
@@ -291,10 +293,9 @@ public class TreeManager {
     @EventListener
     public void onAiPipelineComplete(AiPipelineCompleteEvent event) {
         log.info("AI pipeline complete — refreshing Albums and People tree sections");
-        runOnDaemonThread("Refresh Albums", () -> {
-            List<TreeItem<LibraryTreeNode>> albumItems  = buildAlbumItems();
-            List<TreeItem<LibraryTreeNode>> personItems = buildPersonItems();
-            runOnFxThread(() -> {
+        Flow.begin()
+            .bg(() -> new BuiltAlbumsAndPeople(buildAlbumItems(), buildPersonItems()))
+            .fx(built -> {
                 TreeItem<LibraryTreeNode> root = libraryTreeView.getRoot();
                 if (root == null) {
                     return;
@@ -305,13 +306,16 @@ public class TreeManager {
                 }
                 children.get(2)
                         .getChildren()
-                        .setAll(albumItems);
+                        .setAll(built.albumItems());
                 children.get(3)
                         .getChildren()
-                        .setAll(personItems);
-            });
-        });
+                        .setAll(built.personItems());
+            })
+            .run();
     }
+
+    private record BuiltAlbumsAndPeople(List<TreeItem<LibraryTreeNode>> albumItems,
+                                        List<TreeItem<LibraryTreeNode>> personItems) {}
 
     /**
      * Keeps the "Last Import" tree item's label in sync with the run in progress — no tree

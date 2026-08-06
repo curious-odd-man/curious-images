@@ -21,6 +21,8 @@ import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridM
 import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailReadyEventListener;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
@@ -59,8 +61,6 @@ import java.util.stream.Collectors;
 
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxManage;
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxUnmanage;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
  * Controller for {@code custom_album.fxml} — the Refined/Unrefined shell for one custom album
@@ -113,6 +113,13 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private boolean        refinedLocked = true;
 
     /**
+     * Guards async work scoped to "which album is currently open" (loading the album's rows,
+     * refreshing them, rendering the Unrefined sections) — distinct from
+     * {@link GridController#beginLoad()}, which only guards the Refined grid's own contents.
+     */
+    private final CancellationToken albumCancellationToken = new CancellationToken();
+
+    /**
      * All membership rows for the current album; mutated in place as states change so toggling/refreshing doesn't need a DB round-trip.
      */
     private List<CustomAlbumPhotoRecord> currentPhotoRows = new ArrayList<>();
@@ -142,25 +149,28 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
     public void loadAlbum(long albumId) {
         currentAlbumId = albumId;
-        long myGeneration = gridController.initiateChange();
-
-        runOnDaemonThread("LoadCustomAlbum", () -> {
-            Optional<CustomAlbumRecord>  albumOpt = customAlbumRepository.findById(albumId);
-            List<CustomAlbumPhotoRecord> rows     = customAlbumPhotoRepository.findByAlbumId(albumId);
-
-            runOnFxThread(() -> {
-                if (myGeneration != gridController.currentChange() || albumId != currentAlbumId) {
-                    return; // a newer loadAlbum() call has since superseded this one
+        Flow.begin()
+            .cancelledBy(albumCancellationToken.cancelAndSnapshot())
+            .bg(() -> {
+                Optional<CustomAlbumRecord>  albumOpt = customAlbumRepository.findById(albumId);
+                List<CustomAlbumPhotoRecord> rows     = customAlbumPhotoRepository.findByAlbumId(albumId);
+                return new LoadedAlbum(albumOpt.orElse(null), rows);
+            })
+            .fx(loaded -> {
+                if (loaded.album() != null) {
+                    albumNameLabel.setText(loaded.album()
+                                                 .getName());
                 }
-                albumOpt.ifPresent(a -> albumNameLabel.setText(a.getName()));
-                currentPhotoRows = rows;
+                currentPhotoRows = loaded.rows();
                 applyLockState();
                 unrefinedToggle.setSelected(true);
                 switchToUnrefined();
                 renderUnrefined();
-            });
-        });
+            })
+            .run();
     }
+
+    private record LoadedAlbum(CustomAlbumRecord album, List<CustomAlbumPhotoRecord> rows) {}
 
     private void applyLockState() {
         refinedLocked = currentPhotoRows.stream()
@@ -237,16 +247,12 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             gridController.populatePhotoGrid(List.of());
             return;
         }
-        long myGeneration = gridController.initiateChange();
-        runOnDaemonThread("LoadCustomAlbumRefinedPhotos", () -> {
-            List<Media> photos = sortedByCaptureDate(mediaRepository.findMediaByIdIn(photoIds));
-            runOnFxThread(() -> {
-                if (myGeneration != gridController.currentChange()) {
-                    return;
-                }
-                gridController.populatePhotoGrid(photoGridManager.createData(photos));
-            });
-        });
+        Flow.begin()
+            .cancelledBy(gridController.beginLoad())
+            .bg(() -> sortedByCaptureDate(mediaRepository.findMediaByIdIn(photoIds)))
+            .bg(photoGridManager::createData)
+            .fx(gridController::populatePhotoGrid)
+            .run();
     }
 
     // ── Unrefined view (scene-group sections + state editing, Phase 6) ─────
@@ -266,12 +272,13 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                                             .map(CustomAlbumPhotoRecord::getPhotoId)
                                             .toList();
 
-        runOnDaemonThread("LoadCustomAlbumUnrefinedPhotos", () -> {
-            Map<Long, GridCellData> dataById = photoGridManager.createData(mediaRepository.findMediaByIdIn(allIds))
-                                                               .stream()
-                                                               .collect(Collectors.toMap(GridCellData::mediaId, d -> d));
-            runOnFxThread(() -> buildSections(dataById));
-        });
+        Flow.begin()
+            .cancelledBy(albumCancellationToken.cancelAndSnapshot())
+            .bg(() -> photoGridManager.createData(mediaRepository.findMediaByIdIn(allIds))
+                                      .stream()
+                                      .collect(Collectors.toMap(GridCellData::mediaId, d -> d)))
+            .fx(this::buildSections)
+            .run();
     }
 
     private void buildSections(Map<Long, GridCellData> dataById) {
@@ -331,10 +338,14 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             Button button = new Button(state.getDisplayLabel());
             button.getStyleClass()
                   .add(CssClasses.STATE_BADGE_PREFIX + state.getCssSuffix());
-            button.setOnAction(e -> runOnDaemonThread("BulkSetGroupState", () -> {
-                customAlbumPhotoRepository.updateStateBulk(currentAlbumId, groupPhotoIds, state);
-                refreshRowsAndRerender();
-            }));
+            button.setOnAction(e -> Flow.begin()
+                                        .cancelledBy(albumCancellationToken.snapshot())
+                                        .bg(() -> {
+                                            customAlbumPhotoRepository.updateStateBulk(currentAlbumId, groupPhotoIds, state);
+                                            return reloadRows();
+                                        })
+                                        .fx(this::applyReloadedRows)
+                                        .run());
             row.getChildren()
                .add(button);
         }
@@ -351,34 +362,45 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         exceptSelectedButton.setOnAction(e -> {
             Set<Long> keep = new HashSet<>(selectedPhotoIds);
             keep.retainAll(groupPhotoIds);
-            runOnDaemonThread("BulkMarkExceptSelected", () -> {
-                // updateStateForGroupExcept is scoped by scene_group_id, so this is a deliberate
-                // no-op for the "Processing..." (not-yet-clustered, scene_group_id NULL) section
-                // — there's no group to scope the bulk action to until SceneGroupingJob assigns
-                // one, which normally happens within moments of the photos being added.
-                Long anySceneGroupId = rows.stream()
-                                           .map(CustomAlbumPhotoRecord::getSceneGroupId)
-                                           .filter(java.util.Objects::nonNull)
-                                           .findFirst()
-                                           .orElse(null);
-                if (anySceneGroupId != null) {
+            Flow.begin()
+                .cancelledBy(albumCancellationToken.snapshot())
+                .bg(() -> {
+                    // updateStateForGroupExcept is scoped by scene_group_id, so this is a
+                    // deliberate no-op for the "Processing..." (not-yet-clustered,
+                    // scene_group_id NULL) section — there's no group to scope the bulk action
+                    // to until SceneGroupingJob assigns one, which normally happens within
+                    // moments of the photos being added.
+                    Long anySceneGroupId = rows.stream()
+                                               .map(CustomAlbumPhotoRecord::getSceneGroupId)
+                                               .filter(java.util.Objects::nonNull)
+                                               .findFirst()
+                                               .orElse(null);
+                    if (anySceneGroupId == null) {
+                        return null;
+                    }
                     customAlbumPhotoRepository.updateStateForGroupExcept(currentAlbumId, anySceneGroupId, keep, PhotoRefinementState.NO);
-                    refreshRowsAndRerender();
-                }
-            });
+                    return reloadRows();
+                })
+                .fx(reloaded -> {
+                    if (reloaded != null) {
+                        applyReloadedRows(reloaded);
+                    }
+                })
+                .run();
         });
         return exceptSelectedButton;
     }
 
-    private void refreshRowsAndRerender() {
-        List<CustomAlbumPhotoRecord> rows = new ArrayList<>(customAlbumPhotoRepository.findByAlbumId(currentAlbumId));
-        runOnFxThread(() -> {
-            currentPhotoRows = rows;
-            applyLockState();
-            if (unrefinedScrollPane.isVisible()) {
-                renderUnrefined();
-            }
-        });
+    private List<CustomAlbumPhotoRecord> reloadRows() {
+        return new ArrayList<>(customAlbumPhotoRepository.findByAlbumId(currentAlbumId));
+    }
+
+    private void applyReloadedRows(List<CustomAlbumPhotoRecord> rows) {
+        currentPhotoRows = rows;
+        applyLockState();
+        if (unrefinedScrollPane.isVisible()) {
+            renderUnrefined();
+        }
     }
 
     private VBox buildTile(CustomAlbumPhotoRecord row, GridCellData data) {
@@ -461,17 +483,17 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     }
 
     private void onTileStateChanged(long photoId, PhotoRefinementState newState) {
-        runOnDaemonThread("SetPhotoRefinementState", () -> {
-            customAlbumPhotoRepository.updateState(currentAlbumId, photoId, newState);
-            runOnFxThread(() -> {
+        Flow.begin()
+            .bg(() -> customAlbumPhotoRepository.updateState(currentAlbumId, photoId, newState))
+            .fx(() -> {
                 currentPhotoRows.stream()
                                 .filter(r -> r.getPhotoId() == photoId)
                                 .findFirst()
                                 .ifPresent(r -> r.setState(newState.getDbValue()));
                 applyBorderClass(photoId, newState);
                 applyLockState();
-            });
-        });
+            })
+            .run();
     }
 
     private void applyBorderClass(long photoId, PhotoRefinementState newState) {
@@ -519,19 +541,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     }
 
     private void refreshRowsAndRerenderAsync() {
-        long albumId = currentAlbumId;
-        runOnDaemonThread("RefreshCustomAlbumAfterUpdate", () -> {
-            List<CustomAlbumPhotoRecord> rows = new ArrayList<>(customAlbumPhotoRepository.findByAlbumId(albumId));
-            runOnFxThread(() -> {
-                if (albumId != currentAlbumId) {
-                    return; // superseded by a different album being opened while this was loading
-                }
-                currentPhotoRows = rows;
-                applyLockState();
-                if (unrefinedScrollPane.isVisible()) {
-                    renderUnrefined();
-                }
-            });
-        });
+        Flow.begin()
+            .cancelledBy(albumCancellationToken.snapshot())
+            .bg(this::reloadRows)
+            .fx(this::applyReloadedRows)
+            .run();
     }
 }

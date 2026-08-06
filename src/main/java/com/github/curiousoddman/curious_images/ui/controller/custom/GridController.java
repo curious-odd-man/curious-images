@@ -12,7 +12,9 @@ import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridCallb
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridRow;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoRowCell;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -35,9 +37,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Slf4j
 @Component
@@ -88,23 +87,22 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     }
 
     public void clear() {
-        photoGridModel.nextGeneration();
         visiblePhotoCells.clear();
         photoGridModel.clear();
         photoCountLabel.setText("");
         clearSelection();
     }
 
-    public long initiateChange() {
-        return photoGridModel.nextGeneration();
-    }
-
-    public long currentChange() {
-        return photoGridModel.generation();
+    /**
+     * Marks the start of a new grid load, invalidating any earlier load (or row-show) still in
+     * flight. Callers should pass the returned snapshot to {@link Flow#cancelledBy}.
+     */
+    public CancellationToken.Snapshot beginLoad() {
+        return photoGridModel.invalidate();
     }
 
     public void populatePhotoGrid(List<GridCellData> photos) {
-        photoGridModel.nextGeneration();
+        photoGridModel.invalidate();
         visiblePhotoCells.clear();
         photoGridModel.setCells(photos);
         photoCountLabel.setText(photos.size() + " media" + (photos.size() == 1 ? "" : "s"));
@@ -173,40 +171,45 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
             log.warn("Cannot open video {} — file missing on disk: {}", video.getId(), absolutePath);
             return;
         }
-        runOnDaemonThread("OpenVideoExternally", () -> {
-            try {
-                if (Desktop.isDesktopSupported() && Desktop.getDesktop()
-                                                           .isSupported(Desktop.Action.OPEN)) {
-                    Desktop.getDesktop()
-                           .open(file);
-                } else {
-                    log.warn("Desktop OPEN action not supported on this platform — cannot launch default player for {}", absolutePath);
+        Flow.begin()
+            .bg(() -> {
+                try {
+                    if (Desktop.isDesktopSupported() && Desktop.getDesktop()
+                                                               .isSupported(Desktop.Action.OPEN)) {
+                        Desktop.getDesktop()
+                               .open(file);
+                    } else {
+                        log.warn("Desktop OPEN action not supported on this platform — cannot launch default player for {}", absolutePath);
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to open {} in the OS default player", absolutePath, e);
                 }
-            } catch (Exception e) {
-                log.warn("Failed to open {} in the OS default player", absolutePath, e);
-            }
-        });
+            })
+            .run();
     }
 
     @Override
     public void onRowShown(PhotoGridRowController row, List<GridCellData> photos) {
-        RowInfo rowInfo = getRowInfo(row, photos, visiblePhotoCells, photoGridModel.generation());
-        runOnFxThread(() -> {
-            if (rowInfo.myGeneration() != photoGridModel.generation() || rowInfo.myShowToken() != row.getShowToken()) {
-                return; // selection changed, or this row now shows different photos — discard
-            }
-            for (GridCellData photo : photos) {
-                row.applyImage(photo);
-            }
-            for (GridCellController cell : row.getCellControllers()) {
-                cell.setOnSelectionClick(this::handleSelectionClick);
-                cell.setSelectedMediaIdsSupplier(() -> selectedMediaIds);
-                GridCellData shown = cell.getGridCellData();
-                if (shown != null) {
-                    cell.setSelected(selectedMediaIds.contains(shown.mediaId()));
+        RowInfo rowInfo = getRowInfo(row, photos, visiblePhotoCells, photoGridModel.snapshot());
+        Flow.begin()
+            .cancelledBy(rowInfo.snapshot())
+            .fx(() -> {
+                if (rowInfo.myShowToken() != row.getShowToken()) {
+                    return; // this row now shows different photos — discard
                 }
-            }
-        });
+                for (GridCellData photo : photos) {
+                    row.applyImage(photo);
+                }
+                for (GridCellController cell : row.getCellControllers()) {
+                    cell.setOnSelectionClick(this::handleSelectionClick);
+                    cell.setSelectedMediaIdsSupplier(() -> selectedMediaIds);
+                    GridCellData shown = cell.getGridCellData();
+                    if (shown != null) {
+                        cell.setSelected(selectedMediaIds.contains(shown.mediaId()));
+                    }
+                }
+            })
+            .run();
     }
 
     private void handleSelectionClick(GridCellData data, boolean shiftHeld) {
@@ -252,7 +255,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     public static RowInfo getRowInfo(PhotoGridRowController row,
                                      List<GridCellData> photos,
                                      Map<Long, GridCellController> visiblePhotoCells,
-                                     long selectionGeneration) {
+                                     CancellationToken.Snapshot snapshot) {
         for (GridCellController cell : row.getCellControllers()) {
             GridCellData shown = cell.getGridCellData();
             if (shown != null) {
@@ -264,7 +267,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         List<Long> ids = photos.stream()
                                .map(GridCellData::mediaId)
                                .toList();
-        return new RowInfo(selectionGeneration, myShowToken, ids);
+        return new RowInfo(snapshot, myShowToken, ids);
     }
 
     public void displayError(String message) {
@@ -276,7 +279,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         thumbnailUtils.updateThumbnailImage(visiblePhotoCells, event);
     }
 
-    public record RowInfo(long myGeneration, long myShowToken, List<Long> ids) {}
+    public record RowInfo(CancellationToken.Snapshot snapshot, long myShowToken, List<Long> ids) {}
 
     @Override
     public void onRowHidden(PhotoGridRowController row, List<GridCellData> previousPhotos) {

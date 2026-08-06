@@ -2,6 +2,7 @@ package com.github.curiousoddman.curious_images.ui.controller.screen;
 
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
@@ -23,9 +24,6 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
-import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Slf4j
 @Component
@@ -125,20 +123,29 @@ public class FacePickerCellController implements Initializable {
         loadIndicator.setVisible(true);
         thumbImageView.setImage(null);
 
-        runOnDaemonThread("", () -> loadImage(thumbImageView, loadIndicator, face));
+        loadImage(thumbImageView, loadIndicator, face);
     }
 
+    /**
+     * Kicks off the (background) thumbnail lookup and applies the result on the FX thread.
+     * Callers don't need to wrap this in their own background thread — it does that internally.
+     */
     public static void loadImage(ImageView thumbImageView, ProgressIndicator loadIndicator, FaceRecord face) {
-        Image img = Optional.ofNullable(face.getThumbnailAbsolutePath())
-                            .map(Path::of)
-                            .map(Path::toUri)
-                            .map(uri -> new Image(uri.toString(), 0, 0, true, true, true))
-                            .orElse(noImageAvailable);
+        Flow.begin()
+            .bg(() -> resolveThumbnail(face))
+            .fx(img -> {
+                thumbImageView.setImage(img);
+                loadIndicator.setVisible(false);
+            })
+            .run();
+    }
 
-        runOnFxThread(() -> {
-            thumbImageView.setImage(img);
-            loadIndicator.setVisible(false);
-        });
+    private static Image resolveThumbnail(FaceRecord face) {
+        return Optional.ofNullable(face.getThumbnailAbsolutePath())
+                       .map(Path::of)
+                       .map(Path::toUri)
+                       .map(uri -> new Image(uri.toString(), 0, 0, true, true, true))
+                       .orElse(noImageAvailable);
     }
 }
 

@@ -10,6 +10,7 @@ import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PersonDetails;
 import com.github.curiousoddman.curious_images.model.Rotate;
 import com.github.curiousoddman.curious_images.ui.util.MetadataEditDialogs;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
@@ -43,7 +44,6 @@ import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxManage;
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxUnmanage;
 import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.gps;
 import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.size;
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
 import static java.util.Objects.requireNonNullElse;
 
 @Lazy
@@ -246,7 +246,9 @@ public class RightPanelController implements Initializable {
                                                        .getWindow(), current)
                            .ifPresent(degrees -> {
                                Rotate rotate = Rotate.of(degrees);
-                               runOnDaemonThread("SetRotation", () -> mediaRotationService.rotateAbsolute(mediaId, rotate));
+                               Flow.begin()
+                                   .bg(() -> mediaRotationService.rotateAbsolute(mediaId, rotate))
+                                   .run();
                                orientationLabel.setText("Rotate " + degrees + "°");
                            });
     }
@@ -260,7 +262,9 @@ public class RightPanelController implements Initializable {
         MetadataEditDialogs.askCaptureDate(rootVbox.getScene()
                                                    .getWindow(), currentMedia.getCaptureDate())
                            .ifPresent(dateTime -> {
-                               runOnDaemonThread("SetCaptureDate", () -> metadataEditService.setCaptureDate(mediaId, dateTime));
+                               Flow.begin()
+                                   .bg(() -> metadataEditService.setCaptureDate(mediaId, dateTime))
+                                   .run();
                                captureDateLabel.setText(dateTime.toString());
                                captureDateSourceLabel.setText("MANUAL_EDIT");
                            });

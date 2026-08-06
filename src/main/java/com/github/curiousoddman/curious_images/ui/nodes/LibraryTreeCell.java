@@ -6,6 +6,7 @@ import com.github.curiousoddman.curious_images.persistence.AlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -26,7 +27,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static com.github.curiousoddman.curious_images.util.async.ThreadUtils.runOnDaemonThread;
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
 /**
@@ -164,26 +164,32 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         }
 
         switch (node.payload()) {
-            case NodePayload.CustomAlbumPayload(long customAlbumId) -> runOnDaemonThread("RenameCustomAlbum", () -> {
-                customAlbumRepository.rename(customAlbumId, newName, timeProvider.now());
-                eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
-                        new TreeViewUpdatePayload.CustomAlbumRename(customAlbumId, newName)));
-            });
-            case NodePayload.AlbumPayload(long albumId) -> runOnDaemonThread("RenameAlbum", () -> {
-                albumRepository.rename(albumId, newName, timeProvider.now());
-                eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
-                        new TreeViewUpdatePayload.AlbumRename(albumId, newName)));
-            });
+            case NodePayload.CustomAlbumPayload(long customAlbumId) -> Flow.begin()
+                                                                           .bg(() -> {
+                                                                               customAlbumRepository.rename(customAlbumId, newName, timeProvider.now());
+                                                                               eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
+                                                                                       new TreeViewUpdatePayload.CustomAlbumRename(customAlbumId, newName)));
+                                                                           })
+                                                                           .run();
+            case NodePayload.AlbumPayload(long albumId) -> Flow.begin()
+                                                               .bg(() -> {
+                                                                   albumRepository.rename(albumId, newName, timeProvider.now());
+                                                                   eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
+                                                                           new TreeViewUpdatePayload.AlbumRename(albumId, newName)));
+                                                               })
+                                                               .run();
             default -> { /* not a renamable node — RENAMABLE_TYPES already filtered this out */ }
         }
     }
 
     private void onAddButtonClicked(ActionEvent event) {
         AlertHelper.promptText(addButton, "New Album", "Name the new album", "")
-                   .ifPresent(name -> runOnDaemonThread("CreateCustomAlbum", () -> {
-                       long id = customAlbumRepository.insert(name, timeProvider.now());
-                       eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
-                               new TreeViewUpdatePayload.CustomAlbumCreate(id, name)));
-                   }));
+                   .ifPresent(name -> Flow.begin()
+                                          .bg(() -> {
+                                              long id = customAlbumRepository.insert(name, timeProvider.now());
+                                              eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
+                                                      new TreeViewUpdatePayload.CustomAlbumCreate(id, name)));
+                                          })
+                                          .run());
     }
 }
