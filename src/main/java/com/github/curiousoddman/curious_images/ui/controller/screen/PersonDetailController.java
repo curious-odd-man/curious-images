@@ -297,8 +297,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setName(value);
                 applicationEventPublisher.publishEvent(new TreeViewUpdateEvent(this, new TreeViewUpdatePayload.PersonRename(currentPerson.getId(), value)));
             })
-            .onError(ex -> log.error("Failed to save name for person {}", currentPerson.getId(), ex))
-            .run();
+            .onError(ex -> log.error("Failed to save name for person {}", currentPerson.getId(), ex));
     }
 
     private void commitDob() {
@@ -328,8 +327,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setDateOfBirth(dob);
             })
             .fx(() -> buildAgeAlbumTree(byYear)) // Rebuild age albums since DoB changed (ages recalculate)
-            .onError(ex -> log.error("Failed to save DoB for person {}", currentPerson.getId(), ex))
-            .run();
+            .onError(ex -> log.error("Failed to save DoB for person {}", currentPerson.getId(), ex));
     }
 
     private void commitNotes() {
@@ -342,8 +340,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 personRepository.updateNotes(currentPerson.getId(), value, LocalDateTime.now());
                 currentPerson.setNotes(value);
             })
-            .onError(ex -> log.error("Failed to save notes for person {}", currentPerson.getId(), ex))
-            .run();
+            .onError(ex -> log.error("Failed to save notes for person {}", currentPerson.getId(), ex));
     }
 
     // ── Face picker ───────────────────────────────────────────────────────────
@@ -477,8 +474,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         Flow.begin()
             .bg(() -> personCorrectionService.mergePerson(sourcePersonId, targetPersonId))
             .fx(() -> loadPerson(targetPersonId))
-            .onError(ex -> log.error("Failed to merge person {} into {}", sourcePersonId, targetPersonId, ex))
-            .run();
+            .onError(ex -> log.error("Failed to merge person {} into {}", sourcePersonId, targetPersonId, ex));
     }
 
 // ── Age-album tree ────────────────────────────────────────────────────────
@@ -606,8 +602,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setCoverFaceId(faceId);
                 log.info("Cover face for person {} set to face {}", currentPerson.getId(), faceId);
             })
-            .onError(ex -> log.error("Failed to set cover face", ex))
-            .run();
+            .onError(ex -> log.error("Failed to set cover face", ex));
     }
 
     private static int compareByDate(Media a, Media b) {

@@ -2,6 +2,7 @@ package com.github.curiousoddman.curious_images.util.async;
 
 import javafx.application.Platform;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +27,7 @@ import java.util.function.Supplier;
  * simply stops the chain — {@link #onError} never sees it, so attaching an error handler for real
  * failures doesn't also have to filter out routine supersession.
  */
+@Slf4j
 @RequiredArgsConstructor
 public class Flow {
     private static final Executor BACKGROUND_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
@@ -129,8 +131,16 @@ public class Flow {
             return cause instanceof CancellationException;
         }
 
+        /**
+         * Ends the chain without an error handler. Real failures are still logged, so forgetting
+         * {@link #onError} can never hide one (item 7.2, fix 1); cancellations are not.
+         */
         public CompletableFuture<T> run() {
-            return future;
+            return future.whenComplete((value, ex) -> {
+                if (ex != null && !isCancellation(ex)) {
+                    log.error("Background task failed", ex);
+                }
+            });
         }
     }
 }

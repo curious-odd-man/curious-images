@@ -352,19 +352,22 @@ public class LibraryController implements Initializable {
         Flow.begin()
             .cancelledBy(gridController.beginLoad())
             .bg(() -> {
-                List<Long> photoIds = searchService.search(query, SEARCH_TOP_K);
-                return photoIds.stream()
-                               .map(mediaRepository::findMediaById)
-                               .filter(Objects::nonNull)
-                               .toList();
+                try {
+                    List<Long> photoIds = searchService.search(query, SEARCH_TOP_K);
+                    return photoIds.stream()
+                                   .map(mediaRepository::findMediaById)
+                                   .filter(Objects::nonNull)
+                                   .toList();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
             })
             .bg(photoGridManager::createData)
             .fx(gridController::populatePhotoGrid)
             .onError(e -> {
                 log.error("Search failed for query '{}'", query, e);
                 gridController.displayError(e.getMessage());
-            })
-            .run();
+            });
     }
 
     @FXML
