@@ -31,6 +31,7 @@ import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode.NodeType
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.AlbumPayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.FolderPayload;
+import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.PersonPayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.TimelinePayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.UndatedPayload;
@@ -106,6 +107,7 @@ public class LibraryController implements Initializable {
     private final LibraryViewManager        libraryViewManager;
     private final NotificationsService      notificationsService;
     private final SearchAutocompleteManager searchAutocompleteManager;
+    private final GridContextMenu           gridContextMenu;
 
     // ── FXML nodes ────────────────────────────────────────────────────────────
 
@@ -167,7 +169,8 @@ public class LibraryController implements Initializable {
     @SneakyThrows
     public void initialize(URL location, ResourceBundle resources) {
         notificationsService.initialize(notificationsMenu);
-        libraryTreeView.setCellFactory(tv -> new LibraryTreeCell(customAlbumRepository, albumRepository, timeProvider, eventPublisher));
+        libraryTreeView.setCellFactory(tv -> new LibraryTreeCell(customAlbumRepository, albumRepository, timeProvider, eventPublisher,
+                (folderId, includeSubfolders) -> gridContextMenu.addFolderToAlbum(libraryTreeView, folderId, includeSubfolders)));
         libraryTreeView.getSelectionModel()
                        .selectedItemProperty()
                        .addListener((obs, oldItem, newItem) -> onTreeSelectionChanged(newItem));

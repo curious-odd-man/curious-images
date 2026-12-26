@@ -6,9 +6,12 @@ import com.github.curiousoddman.curious_images.domain.customalbum.CustomAlbumPho
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.Rotate;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
+import com.github.curiousoddman.curious_images.persistence.FolderRepository;
+import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.util.ExplorerUtils;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.scene.Parent;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -18,6 +21,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.ARROW_CLOCKWISE;
@@ -34,6 +38,8 @@ public class GridContextMenu {
     private final MetadataEditService             metadataEditService;
     private final CustomAlbumRepository           customAlbumRepository;
     private final CustomAlbumPhotoAdditionService customAlbumPhotoAdditionService;
+    private final MediaRepository                 mediaRepository;
+    private final FolderRepository                folderRepository;
 
     public ContextMenu show(Media media, Parent parent, ContextMenuEvent e) {
         if (media == null) {
@@ -142,6 +148,40 @@ public class GridContextMenu {
 
         contextMenu.show(parent, e.getScreenX(), e.getScreenY());
         return contextMenu;
+    }
+
+    /**
+     * "Add to Album..." for a folder in the library tree. Videos are passed along too, so
+     * {@link CustomAlbumPhotoAdditionService} reports them as skipped, same as a grid selection.
+     */
+    public void addFolderToAlbum(Parent parent, long folderId, boolean includeSubfolders) {
+        Flow.begin()
+            .bg(() -> {
+                Set<Long> mediaIds = new LinkedHashSet<>();
+                collectMediaIds(folderId, includeSubfolders, mediaIds);
+                return mediaIds;
+            })
+            .fx(mediaIds -> {
+                if (mediaIds.isEmpty()) {
+                    Alert alert = new Alert(Alert.AlertType.INFORMATION, "There is nothing to add in this folder.");
+                    alert.initOwner(parent.getScene()
+                                          .getWindow());
+                    alert.setHeaderText(null);
+                    alert.show();
+                } else {
+                    promptAndAddToAlbum(parent, mediaIds);
+                }
+            })
+            .run();
+    }
+
+    private void collectMediaIds(long folderId, boolean includeSubfolders, Set<Long> target) {
+        mediaRepository.findMediaByFolderId(folderId)
+                       .forEach(media -> target.add(media.getId()));
+        if (includeSubfolders) {
+            folderRepository.findChildren(folderId)
+                            .forEach(child -> collectMediaIds(child.getId(), true, target));
+        }
     }
 
     private void rotateCurrentPhoto(Media media, Rotate deltaDegrees) {

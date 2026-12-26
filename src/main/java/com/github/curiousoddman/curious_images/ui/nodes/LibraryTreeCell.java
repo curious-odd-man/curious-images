@@ -11,6 +11,8 @@ import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
@@ -20,12 +22,14 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import org.kordamp.ikonli.bootstrapicons.BootstrapIcons;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
@@ -64,10 +68,14 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     private final Button    addButton  = new Button();
     private final TextField editField  = new TextField();
 
+    private final BiConsumer<Long, Boolean> addFolderToAlbum;
+
     private boolean editingInPlace = false;
 
     public LibraryTreeCell(CustomAlbumRepository customAlbumRepository, AlbumRepository albumRepository,
-                           TimeProvider timeProvider, ApplicationEventPublisher eventPublisher) {
+                           TimeProvider timeProvider, ApplicationEventPublisher eventPublisher,
+                           BiConsumer<Long, Boolean> addFolderToAlbum) {
+        this.addFolderToAlbum = addFolderToAlbum;
         this.customAlbumRepository = customAlbumRepository;
         this.albumRepository = albumRepository;
         this.timeProvider = timeProvider;
@@ -107,6 +115,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
             editingInPlace = false;
             if (empty || node == null) {
                 setGraphic(null);
+                setContextMenu(null);
                 return;
             }
 
@@ -120,7 +129,28 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                           .addAll(spacer, addButton);
             }
             setGraphic(graphicBox);
+            setContextMenu(folderMenu(node));
         });
+    }
+
+    /**
+     * @return "Add to Album..." menu for folder nodes, {@code null} for every other node.
+     */
+    private ContextMenu folderMenu(LibraryTreeNode node) {
+        if (!(node.payload() instanceof NodePayload.FolderPayload(long folderId))) {
+            return null;
+        }
+        MenuItem addFolder = new MenuItem("Add folder to Album...", new FontIcon(BootstrapIcons.IMAGES));
+        addFolder.setOnAction(e -> addFolderToAlbum.accept(folderId, false));
+        ContextMenu menu = new ContextMenu(addFolder);
+
+        if (getTreeItem() != null && !getTreeItem().isLeaf()) {
+            MenuItem addTree = new MenuItem("Add folder and subfolders to Album...", new FontIcon(BootstrapIcons.IMAGES));
+            addTree.setOnAction(e -> addFolderToAlbum.accept(folderId, true));
+            menu.getItems()
+                .add(addTree);
+        }
+        return menu;
     }
 
     private void onCellClicked(MouseEvent event) {

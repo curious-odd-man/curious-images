@@ -11,6 +11,7 @@ import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailR
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridCallbacks;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridRow;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoRowCell;
+import com.github.curiousoddman.curious_images.ui.nodes.photogrid.RubberBandSelection;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
@@ -21,6 +22,8 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Slider;
+import javafx.scene.Node;
+import javafx.scene.shape.Rectangle;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Scope;
@@ -63,6 +66,8 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     public Slider                 thumbnailSizeSlider;
     @FXML
     public Label                  photoCountLabel;
+    @FXML
+    public Rectangle              selectionFrame;
 
     private int lastColumns = -1;
 
@@ -77,6 +82,8 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     public void initialize(URL location, ResourceBundle resources) {
         listView.setCellFactory(lv -> new PhotoRowCell(this, fxmlLoader, (GridCellResources) resources));
         listView.setFocusTraversable(false);
+        new RubberBandSelection(listView, selectionFrame, this::visibleTiles,
+                () -> selectedMediaIds, this::replaceSelection);
 
         listView.widthProperty()
                 .addListener((obs, oldValue, newValue) ->
@@ -241,6 +248,38 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         for (GridCellData data : photoGridModel.photosSlice(lo, hi + 1)) {
             selectedMediaIds.add(data.mediaId());
         }
+    }
+
+    private Map<Long, Node> visibleTiles() {
+        Map<Long, Node> tiles = new HashMap<>();
+        visiblePhotoCells.forEach((id, cell) -> {
+            GridCellData shown = cell.getGridCellData();
+            if (shown != null && shown.mediaId() == id && isShownInGrid(cell.cellRoot)) {
+                tiles.put(id, cell.cellRoot);
+            }
+        });
+        return tiles;
+    }
+
+    private boolean isShownInGrid(Node node) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n == listView) {
+                return true;
+            }
+            if (!n.isVisible()) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private void replaceSelection(Set<Long> mediaIds) {
+        selectedMediaIds.clear();
+        selectedMediaIds.addAll(mediaIds);
+        selectionAnchorId = mediaIds.stream()
+                                    .findFirst()
+                                    .orElse(null);
+        refreshSelectionVisuals();
     }
 
     private void refreshSelectionVisuals() {

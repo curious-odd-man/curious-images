@@ -43,7 +43,7 @@ public class CustomAlbumPhotoAdditionService {
      * Adds photos to an existing custom album. {@code mediaIds} is filtered down to
      * photo-only ids first (videos are silently skipped, per the feature's "photos only" rule —
      * see {@link MediaRepository#findByIdIn} which only ever returns photo rows), and ids
-     * already in the album are naturally no-ops thanks to the join table's primary key.
+     * already in the album are skipped.
      * Kicks off a {@link com.github.curiousoddman.curious_images.domain.scenegroup.SceneGroupingJob}
      * sweep afterward so the new photos get clustered. Publishes
      * {@link com.github.curiousoddman.curious_images.event.payload.CustomAlbumVideosSkipped} if
@@ -65,6 +65,10 @@ public class CustomAlbumPhotoAdditionService {
             eventPublisher.publishEvent(new UserNotificationEvent(this,
                     new CustomAlbumVideosSkipped(photoIds.size(), videosSkipped, albumName)));
         }
+
+        // Re-inserting an existing member violates the primary key and fails the whole batch
+        customAlbumPhotoRepository.findByAlbumId(albumId)
+                                  .forEach(member -> photoIds.remove(member.getPhotoId()));
 
         if (photoIds.isEmpty()) {
             return 0;
