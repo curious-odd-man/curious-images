@@ -25,3 +25,8 @@ Expected:
    2. Delete from library - deletes all related information from library.
 
 Don't guess, ask questions.
+
+# Performance review
+
+Conduct performance review and suggest improvements for usability and performance.
+Create an md files with recommendations.
