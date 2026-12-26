@@ -5,6 +5,7 @@ import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaTagRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaVideoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.TagEmbeddingRecord;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailImage;
 import com.github.curiousoddman.curious_images.ui.controller.custom.DetailRow;
 import javafx.scene.image.Image;
 
@@ -22,9 +23,13 @@ import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.FOLDER2_OPEN;
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.SERVER;
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.TAG;
 
-public record GridCellData(Media media, Image image,
+public record GridCellData(Media media, ThumbnailImage thumbnail,
                            Map<MediaTagRecord, TagEmbeddingRecord> tags, List<PersonDetails> persons,
                            boolean hasDuplicates) {
+
+    public Image image() {
+        return thumbnail.get();
+    }
 
     public Long mediaId() {
         return media.getId();

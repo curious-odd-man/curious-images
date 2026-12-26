@@ -315,7 +315,11 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     @Override
     public void onThumbnailReady(ThumbnailsReadyEvent event) {
-        thumbnailUtils.updateThumbnailImage(visiblePhotoCells, event);
+        thumbnailUtils.updateThumbnailImage(visiblePhotoCells, id -> {
+            Integer idx = photoGridModel.indexById(id);
+            return idx == null ? null : photoGridModel.photosSlice(idx, idx + 1)
+                                                      .getFirst();
+        }, event);
     }
 
     public record RowInfo(CancellationToken.Snapshot snapshot, long myShowToken, List<Long> ids) {}

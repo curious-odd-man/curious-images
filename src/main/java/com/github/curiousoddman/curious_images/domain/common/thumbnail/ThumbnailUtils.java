@@ -9,43 +9,44 @@ import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellCont
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.scene.image.Image;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import static com.github.curiousoddman.curious_images.ui.controller.custom.GridController.MAX_THUMBNAIL_DECODE_SIZE;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ThumbnailUtils {
     private final ThumbnailRepository thumbnailRepository;
     private final PhotoTagRepository  photoTagRepository;
 
-    public void updateThumbnailImage(Map<Long, GridCellController> visiblePhotoCells, ThumbnailsReadyEvent event) {
+    /**
+     * @param gridData looks up any entry of the grid, including ones scrolled out of view, so
+     *                 they show their thumbnail when scrolled to later
+     */
+    public void updateThumbnailImage(Map<Long, GridCellController> visiblePhotoCells,
+                                     Function<Long, GridCellData> gridData,
+                                     ThumbnailsReadyEvent event) {
         List<Long> ids = List.copyOf(event.getPhotoIds());
         Flow.begin()
             .bg(() -> thumbnailRepository.findByPhotoIds(ids))
             .fx(thumbs -> {
                 for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
-                    GridCellController cell          = visiblePhotoCells.get(entry.getKey());
-                    boolean            hasCachedFile = hasCachedFile(entry.getValue());
-                    if (cell != null && hasCachedFile) {
-                        GridCellData existingCellData = cell.getGridCellData();
-                        cell.showImage(
-                                new GridCellData(
-                                        existingCellData.media(),
-                                        loadThumbnailImage(thumbs.get(entry.getKey())),
-                                        existingCellData.tags(),
-                                        existingCellData.persons(),
-                                        existingCellData.hasDuplicates()
-                                )
-                        );
-                    } else {
-                        log.warn("Unable to display thumbnail: {} --> {} && {}", event, cell != null, hasCachedFile);
+                    GridCellData data = gridData.apply(entry.getKey());
+                    if (data == null || !hasCachedFile(entry.getValue())) {
+                        continue;
+                    }
+                    data.thumbnail()
+                        .setPath(entry.getValue()
+                                      .getCachePath());
+
+                    GridCellController cell = visiblePhotoCells.get(entry.getKey());
+                    if (cell != null && cell.getGridCellData() == data) {
+                        cell.showImage(data);
                     }
                 }
             })

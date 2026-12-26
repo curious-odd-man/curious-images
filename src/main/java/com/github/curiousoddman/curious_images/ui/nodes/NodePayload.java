@@ -27,7 +27,7 @@ public sealed interface NodePayload
     /**
      * Carries a calendar slice for timeline nodes.
      * <ul>
-     *   <li>{@code year} non-null, {@code month} null  → TIMELINE_YEAR  (no grid)</li>
+     *   <li>{@code year} non-null, {@code month} null  → TIMELINE_YEAR</li>
      *   <li>{@code year} + {@code month} non-null, {@code day} null → TIMELINE_MONTH</li>
      *   <li>All non-null → TIMELINE_DAY</li>
      * </ul>

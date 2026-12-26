@@ -317,13 +317,9 @@ public class LibraryController implements Initializable {
                 libraryViewManager.showPhotoGrid();
                 photoGridManager.loadPhotosForFolder(fp.folderId());
             }
-            case TimelinePayload tp when tp.month() != null -> {
+            case TimelinePayload tp -> {
                 libraryViewManager.showPhotoGrid();
                 photoGridManager.loadPhotosForTimeline(tp.year(), tp.month(), tp.day());
-            }
-            case TimelinePayload ignored -> {
-                libraryViewManager.showPhotoGrid();
-                photoGridManager.clear();
             }
             case UndatedPayload ignored -> {
                 libraryViewManager.showPhotoGrid();

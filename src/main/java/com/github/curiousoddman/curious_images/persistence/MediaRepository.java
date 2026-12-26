@@ -404,7 +404,7 @@ public class MediaRepository {
         return new TimelineData(days, undatedCount);
     }
 
-    public List<Media> findByCaptureDate(int year, int month, Integer day) {
+    public List<Media> findByCaptureDate(int year, Integer month, Integer day) {
         Result<MediaVideoRecord> video = selectVideoMedia()
                 .where(conditionByDate(MEDIA_VIDEO.CAPTURE_DATE, year, month, day))
                 .orderBy(MEDIA_VIDEO.CAPTURE_DATE, MEDIA_VIDEO.FILENAME)
@@ -666,13 +666,15 @@ public class MediaRepository {
                                                                     .orElse(null));
     }
 
-    private static Condition conditionByDate(TableField<?, LocalDateTime> field, int year, int month, Integer day) {
+    private static Condition conditionByDate(TableField<?, LocalDateTime> field, int year, Integer month, Integer day) {
         Condition condition = field.isNotNull()
                                    .and(DSL.year(field)
-                                           .eq(year))
-                                   .and(DSL.month(field)
-                                           .eq(month));
+                                           .eq(year));
 
+        if (month != null) {
+            condition = condition.and(DSL.month(field)
+                                         .eq(month));
+        }
         if (day != null) {
             condition = condition.and(DSL.day(field)
                                          .eq(day));

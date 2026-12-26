@@ -450,6 +450,7 @@ FontIcon {
 .grid-cell-selected {
     -fx-border-color: -accent;
     -fx-border-width: 3;
+    -fx-border-insets: -3; /* drawn outside the cell: takes no space, so nothing moves */
     -fx-border-radius: 10;
 }
 

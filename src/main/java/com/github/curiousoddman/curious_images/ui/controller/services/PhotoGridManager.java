@@ -3,7 +3,7 @@ package com.github.curiousoddman.curious_images.ui.controller.services;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaTagRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.TagEmbeddingRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailImage;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PersonDetails;
@@ -17,7 +17,6 @@ import com.github.curiousoddman.curious_images.ui.controller.custom.GridControll
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
-import javafx.scene.image.Image;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -77,7 +76,7 @@ public class PhotoGridManager {
             .run();
     }
 
-    public void loadPhotosForTimeline(int year, int month, Integer day) {
+    public void loadPhotosForTimeline(int year, Integer month, Integer day) {
         Flow.begin()
             .cancelledBy(gridController.beginLoad())
             .bg(() -> mediaRepository.findByCaptureDate(year, month, day))
@@ -125,15 +124,15 @@ public class PhotoGridManager {
                 .stream()
                 .map(media -> {
                     ThumbnailRecord thumbnail  = thumbs.get(media.getId());
-                    Image           thumbImage = null;
+                    String          thumbPath  = null;
                     if (thumbnail != null && hasCachedFile(thumbnail)) {
-                        thumbImage = ThumbnailUtils.loadThumbnailImage(thumbnail);
+                        thumbPath = thumbnail.getCachePath();
                     } else {
                         missing.add(media.getId());
                     }
                     return new GridCellData(
                             media,
-                            thumbImage,
+                            new ThumbnailImage(thumbPath),
                             tags.getOrDefault(media.getId(), Map.of()),
                             persons.getOrDefault(media.getId(), List.of()),
                             duplicates.getOrDefault(media.getId(), 0) > 1
