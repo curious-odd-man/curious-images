@@ -170,7 +170,7 @@ public class LibraryController implements Initializable {
     public void initialize(URL location, ResourceBundle resources) {
         notificationsService.initialize(notificationsMenu);
         libraryTreeView.setCellFactory(tv -> new LibraryTreeCell(customAlbumRepository, albumRepository, timeProvider, eventPublisher,
-                (folderId, includeSubfolders) -> gridContextMenu.addFolderToAlbum(libraryTreeView, folderId, includeSubfolders)));
+                (item, includeSubfolders) -> gridContextMenu.addTreeNodeToAlbum(libraryTreeView, item, includeSubfolders)));
         libraryTreeView.getSelectionModel()
                        .selectedItemProperty()
                        .addListener((obs, oldItem, newItem) -> onTreeSelectionChanged(newItem));

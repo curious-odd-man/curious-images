@@ -5,23 +5,30 @@ import com.github.curiousoddman.curious_images.domain.common.MetadataEditService
 import com.github.curiousoddman.curious_images.domain.customalbum.CustomAlbumPhotoAdditionService;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.Rotate;
+import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode;
+import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
+import com.github.curiousoddman.curious_images.persistence.AlbumPhotoRepository;
+import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
+import com.github.curiousoddman.curious_images.persistence.FaceRepository;
 import com.github.curiousoddman.curious_images.persistence.FolderRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.util.ExplorerUtils;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.scene.Parent;
-import javafx.scene.control.Alert;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TreeItem;
 import javafx.scene.input.ContextMenuEvent;
 import lombok.RequiredArgsConstructor;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.ARROW_CLOCKWISE;
@@ -40,6 +47,9 @@ public class GridContextMenu {
     private final CustomAlbumPhotoAdditionService customAlbumPhotoAdditionService;
     private final MediaRepository                 mediaRepository;
     private final FolderRepository                folderRepository;
+    private final AlbumPhotoRepository            albumPhotoRepository;
+    private final CustomAlbumPhotoRepository      customAlbumPhotoRepository;
+    private final FaceRepository                  faceRepository;
 
     public ContextMenu show(Media media, Parent parent, ContextMenuEvent e) {
         if (media == null) {
@@ -151,23 +161,23 @@ public class GridContextMenu {
     }
 
     /**
-     * "Add to Album..." for a folder in the library tree. Videos are passed along too, so
-     * {@link CustomAlbumPhotoAdditionService} reports them as skipped, same as a grid selection.
+     * "Add to Album..." for a node of the library tree: everything the node shows, or, for a pure
+     * grouping node (Timeline, a person list, ...), everything below it. Videos are passed along
+     * too, so {@link CustomAlbumPhotoAdditionService} reports them as skipped.
      */
-    public void addFolderToAlbum(Parent parent, long folderId, boolean includeSubfolders) {
+    public void addTreeNodeToAlbum(Parent parent, TreeItem<LibraryTreeNode> item, boolean includeSubfolders) {
+        // Read the tree on the FX thread; only the DB lookups go to the background
+        List<NodePayload> payloads = new ArrayList<>();
+        collectPayloads(item, payloads);
         Flow.begin()
             .bg(() -> {
                 Set<Long> mediaIds = new LinkedHashSet<>();
-                collectMediaIds(folderId, includeSubfolders, mediaIds);
+                payloads.forEach(payload -> collectMediaIds(payload, includeSubfolders, mediaIds));
                 return mediaIds;
             })
             .fx(mediaIds -> {
                 if (mediaIds.isEmpty()) {
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION, "There is nothing to add in this folder.");
-                    alert.initOwner(parent.getScene()
-                                          .getWindow());
-                    alert.setHeaderText(null);
-                    alert.show();
+                    AlertHelper.showInfo(parent, "Add to Album", "There is nothing to add here.");
                 } else {
                     promptAndAddToAlbum(parent, mediaIds);
                 }
@@ -175,12 +185,38 @@ public class GridContextMenu {
             .run();
     }
 
-    private void collectMediaIds(long folderId, boolean includeSubfolders, Set<Long> target) {
+    private static void collectPayloads(TreeItem<LibraryTreeNode> item, List<NodePayload> target) {
+        NodePayload payload = item.getValue()
+                                  .payload();
+        if (payload != null) {
+            target.add(payload);
+        } else {
+            item.getChildren()
+                .forEach(child -> collectPayloads(child, target));
+        }
+    }
+
+    private void collectMediaIds(NodePayload payload, boolean includeSubfolders, Set<Long> target) {
+        switch (payload) {
+            case NodePayload.FolderPayload p -> collectFolder(p.folderId(), includeSubfolders, target);
+            case NodePayload.TimelinePayload p -> mediaRepository.findByCaptureDate(p.year(), p.month(), p.day())
+                                                                 .forEach(m -> target.add(m.getId()));
+            case NodePayload.UndatedPayload p -> mediaRepository.findMediaByNullCaptureDate()
+                                                                .forEach(m -> target.add(m.getId()));
+            case NodePayload.AlbumPayload p -> target.addAll(albumPhotoRepository.findPhotoIdsByAlbumId(p.albumId()));
+            case NodePayload.PersonPayload p -> faceRepository.findByPersonId(p.personId())
+                                                              .forEach(face -> target.add(face.getMediaId()));
+            case NodePayload.CustomAlbumPayload p -> customAlbumPhotoRepository.findByAlbumId(p.customAlbumId())
+                                                                               .forEach(r -> target.add(r.getPhotoId()));
+        }
+    }
+
+    private void collectFolder(long folderId, boolean includeSubfolders, Set<Long> target) {
         mediaRepository.findMediaByFolderId(folderId)
                        .forEach(media -> target.add(media.getId()));
         if (includeSubfolders) {
             folderRepository.findChildren(folderId)
-                            .forEach(child -> collectMediaIds(child.getId(), true, target));
+                            .forEach(child -> collectFolder(child.getId(), true, target));
         }
     }
 

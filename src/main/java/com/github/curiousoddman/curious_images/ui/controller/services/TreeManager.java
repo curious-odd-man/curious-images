@@ -372,6 +372,17 @@ public class TreeManager {
                             .flatMap(this::findCustomAlbumGroupRoot)
                             .flatMap(customRoot -> findCustomAlbumNode(customRoot, customAlbumId))
                             .ifPresent(item -> runOnFxThread(() -> renameInPlace(item, newName)));
+            case TreeViewUpdatePayload.CustomAlbumDelete(long customAlbumId) ->
+                    findSection(root, LibraryTreeNode.NodeType.ALBUMS_ROOT)
+                            .flatMap(this::findCustomAlbumGroupRoot)
+                            .ifPresent(customRoot -> findCustomAlbumNode(customRoot, customAlbumId)
+                                    .ifPresent(item -> runOnFxThread(() -> {
+                                        // Move the selection off the node first, so another album isn't opened
+                                        libraryTreeView.getSelectionModel()
+                                                       .select(customRoot);
+                                        customRoot.getChildren()
+                                                  .remove(item);
+                                    })));
             case TreeViewUpdatePayload.CustomAlbumCreate(long customAlbumId, String name) ->
                     findSection(root, LibraryTreeNode.NodeType.ALBUMS_ROOT)
                             .flatMap(this::findCustomAlbumGroupRoot)

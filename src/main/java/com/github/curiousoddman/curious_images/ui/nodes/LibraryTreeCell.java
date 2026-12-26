@@ -16,6 +16,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
+import javafx.scene.control.TreeItem;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -68,14 +70,15 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     private final Button    addButton  = new Button();
     private final TextField editField  = new TextField();
 
-    private final BiConsumer<Long, Boolean> addFolderToAlbum;
+    private final BiConsumer<TreeItem<LibraryTreeNode>, Boolean> addToAlbum;
+    private       ContextMenu                                   openMenu;
 
     private boolean editingInPlace = false;
 
     public LibraryTreeCell(CustomAlbumRepository customAlbumRepository, AlbumRepository albumRepository,
                            TimeProvider timeProvider, ApplicationEventPublisher eventPublisher,
-                           BiConsumer<Long, Boolean> addFolderToAlbum) {
-        this.addFolderToAlbum = addFolderToAlbum;
+                           BiConsumer<TreeItem<LibraryTreeNode>, Boolean> addToAlbum) {
+        this.addToAlbum = addToAlbum;
         this.customAlbumRepository = customAlbumRepository;
         this.albumRepository = albumRepository;
         this.timeProvider = timeProvider;
@@ -106,6 +109,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         graphicBox.setPadding(new Insets(0, 4, 0, 0));
 
         setOnMouseClicked(this::onCellClicked);
+        setOnContextMenuRequested(this::showAlbumMenu);
     }
 
     @Override
@@ -115,7 +119,6 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
             editingInPlace = false;
             if (empty || node == null) {
                 setGraphic(null);
-                setContextMenu(null);
                 return;
             }
 
@@ -129,28 +132,48 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                           .addAll(spacer, addButton);
             }
             setGraphic(graphicBox);
-            setContextMenu(folderMenu(node));
         });
     }
 
     /**
-     * @return "Add to Album..." menu for folder nodes, {@code null} for every other node.
+     * Built on request rather than in {@link #updateItem}, so it reflects the current children.
      */
-    private ContextMenu folderMenu(LibraryTreeNode node) {
-        if (!(node.payload() instanceof NodePayload.FolderPayload(long folderId))) {
-            return null;
+    private void showAlbumMenu(ContextMenuEvent event) {
+        TreeItem<LibraryTreeNode> item = getTreeItem();
+        if (item == null || getItem() == null || !hasMedia(item)) {
+            return;
         }
-        MenuItem addFolder = new MenuItem("Add folder to Album...", new FontIcon(BootstrapIcons.IMAGES));
-        addFolder.setOnAction(e -> addFolderToAlbum.accept(folderId, false));
-        ContextMenu menu = new ContextMenu(addFolder);
-
-        if (getTreeItem() != null && !getTreeItem().isLeaf()) {
-            MenuItem addTree = new MenuItem("Add folder and subfolders to Album...", new FontIcon(BootstrapIcons.IMAGES));
-            addTree.setOnAction(e -> addFolderToAlbum.accept(folderId, true));
+        ContextMenu menu = new ContextMenu();
+        if (getItem().payload() instanceof NodePayload.FolderPayload) {
             menu.getItems()
-                .add(addTree);
+                .add(menuItem("Add folder to Album...", item, false));
+            if (!item.isLeaf()) {
+                menu.getItems()
+                    .add(menuItem("Add folder and subfolders to Album...", item, true));
+            }
+        } else {
+            menu.getItems()
+                .add(menuItem("Add to Album...", item, true));
         }
-        return menu;
+        if (openMenu != null) {
+            openMenu.hide();
+        }
+        openMenu = menu;
+        menu.show(this, event.getScreenX(), event.getScreenY());
+        event.consume();
+    }
+
+    private MenuItem menuItem(String text, TreeItem<LibraryTreeNode> item, boolean includeSubfolders) {
+        MenuItem menuItem = new MenuItem(text, new FontIcon(BootstrapIcons.IMAGES));
+        menuItem.setOnAction(e -> addToAlbum.accept(item, includeSubfolders));
+        return menuItem;
+    }
+
+    private static boolean hasMedia(TreeItem<LibraryTreeNode> item) {
+        return item.getValue()
+                   .payload() != null || item.getChildren()
+                                             .stream()
+                                             .anyMatch(LibraryTreeCell::hasMedia);
     }
 
     private void onCellClicked(MouseEvent event) {

@@ -38,7 +38,16 @@ public enum ShortcutAction {
     TRIAGE_MARK_RATHER_YES("triage.rather_yes", "Triage mode — mark Rather Yes",
             new KeyCodeCombination(KeyCode.DIGIT3)),
     TRIAGE_MARK_YES("triage.yes", "Triage mode — mark Yes",
-            new KeyCodeCombination(KeyCode.DIGIT4));
+            new KeyCodeCombination(KeyCode.DIGIT4)),
+
+    VIEWER_MARK_NO("viewer.no", "Triage full screen / carousel — mark No",
+            new KeyCodeCombination(KeyCode.DIGIT1, KeyCombination.ALT_DOWN)),
+    VIEWER_MARK_RATHER_NO("viewer.rather_no", "Triage full screen / carousel — mark Rather No",
+            new KeyCodeCombination(KeyCode.DIGIT2, KeyCombination.ALT_DOWN)),
+    VIEWER_MARK_RATHER_YES("viewer.rather_yes", "Triage full screen / carousel — mark Rather Yes",
+            new KeyCodeCombination(KeyCode.DIGIT3, KeyCombination.ALT_DOWN)),
+    VIEWER_MARK_YES("viewer.yes", "Triage full screen / carousel — mark Yes",
+            new KeyCodeCombination(KeyCode.DIGIT4, KeyCombination.ALT_DOWN));
 
     private final String         id;
     private final String         displayLabel;

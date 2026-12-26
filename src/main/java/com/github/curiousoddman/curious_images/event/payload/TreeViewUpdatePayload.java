@@ -14,6 +14,9 @@ public interface TreeViewUpdatePayload {
     record CustomAlbumRename(long customAlbumId, String newName) implements TreeViewUpdatePayload {
     }
 
+    record CustomAlbumDelete(long customAlbumId) implements TreeViewUpdatePayload {
+    }
+
     record CustomAlbumCreate(long customAlbumId, String name) implements TreeViewUpdatePayload {
     }
 

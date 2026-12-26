@@ -23,6 +23,11 @@ import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.Flow;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
+import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
+import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
@@ -42,6 +47,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -90,15 +96,21 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private final CustomAlbumRepository      customAlbumRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
     private final ShortcutRegistry           shortcutRegistry;
+    private final ThumbnailUtils             thumbnailUtils;
+    private final ApplicationEventPublisher  eventPublisher;
 
     @FXML
     public Label        albumNameLabel;
     @FXML
     public Label        lockedHintLabel;
     @FXML
-    public ToggleButton unrefinedToggle;
+    public ToggleButton allToggle;
     @FXML
-    public ToggleButton refinedToggle;
+    public ToggleButton undecidedToggle;
+    @FXML
+    public ToggleButton acceptedToggle;
+    @FXML
+    public Button       deleteAlbumButton;
     @FXML
     public BorderPane   refinedGridBorderPane;
     @FXML
@@ -109,6 +121,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     public Button       triageButton;
 
     private GridController gridController;
+    private double         pendingScroll;
     private long           currentAlbumId;
     private boolean        refinedLocked = true;
 
@@ -149,6 +162,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
     public void loadAlbum(long albumId) {
         currentAlbumId = albumId;
+        pendingScroll = 0;
+        unrefinedSectionsBox.getChildren()
+                            .clear();
+        triageButton.setDisable(true);
         Flow.begin()
             .cancelledBy(albumCancellationToken.cancelAndSnapshot())
             .bg(() -> {
@@ -163,7 +180,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                 }
                 currentPhotoRows = loaded.rows();
                 applyLockState();
-                unrefinedToggle.setSelected(true);
+                allToggle.setSelected(true);
                 switchToUnrefined();
                 renderUnrefined();
             })
@@ -175,21 +192,44 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private void applyLockState() {
         refinedLocked = currentPhotoRows.stream()
                                         .noneMatch(r -> r.getState() == PhotoRefinementState.YES.getDbValue());
-        refinedToggle.setDisable(refinedLocked);
-        fxManage(!refinedLocked, lockedHintLabel);
-        if (refinedLocked && refinedToggle.isSelected()) {
+        acceptedToggle.setDisable(refinedLocked);
+        fxManage(refinedLocked, lockedHintLabel);
+        updateCounts();
+        if (refinedLocked && acceptedToggle.isSelected()) {
             // The last remaining Yes photo just got changed away while Refined was showing —
             // re-lock immediately per spec §7, rather than leaving a stale Refined view up.
-            unrefinedToggle.setSelected(true);
+            allToggle.setSelected(true);
             switchToUnrefined();
             renderUnrefined();
         }
     }
 
+    private void updateCounts() {
+        long accepted = currentPhotoRows.stream()
+                                        .filter(r -> r.getState() == PhotoRefinementState.YES.getDbValue())
+                                        .count();
+        long undecided = currentPhotoRows.stream()
+                                         .filter(CustomAlbumController::isUndecided)
+                                         .count();
+        allToggle.setText("All (" + currentPhotoRows.size() + ")");
+        undecidedToggle.setText("Undecided (" + undecided + ")");
+        acceptedToggle.setText("Accepted (" + accepted + ")");
+        // Triage only walks Unassigned photos that already belong to a scene group
+        triageButton.setDisable(currentPhotoRows.stream()
+                                                .noneMatch(r -> r.getState() == PhotoRefinementState.UNASSIGNED.getDbValue()
+                                                        && r.getSceneGroupId() != null));
+    }
+
+    private static boolean isUndecided(CustomAlbumPhotoRecord row) {
+        return row.getState() != PhotoRefinementState.YES.getDbValue()
+                && row.getState() != PhotoRefinementState.NO.getDbValue();
+    }
+
     @FXML
-    public void onShowRefined() {
+    public void onShowAccepted() {
+        acceptedToggle.setSelected(true); // clicking the active toggle must not deselect it
         if (refinedLocked) {
-            unrefinedToggle.setSelected(true);
+            allToggle.setSelected(true);
             return;
         }
         switchToRefined();
@@ -197,9 +237,35 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     }
 
     @FXML
-    public void onShowUnrefined() {
+    public void onShowAll() {
+        allToggle.setSelected(true);
         switchToUnrefined();
         renderUnrefined();
+    }
+
+    @FXML
+    public void onShowUndecided() {
+        undecidedToggle.setSelected(true);
+        switchToUnrefined();
+        renderUnrefined();
+    }
+
+    @FXML
+    public void onDeleteAlbum() {
+        long albumId = currentAlbumId;
+        if (!AlertHelper.confirm(deleteAlbumButton, "Delete album",
+                "Delete album \"" + albumNameLabel.getText() + "\"?",
+                "The album and its Yes/No marks will be removed. This cannot be undone. "
+                        + "Your photos stay in the library.")) {
+            return;
+        }
+        Flow.begin()
+            .bg(() -> {
+                customAlbumRepository.delete(albumId);
+                eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
+                        new TreeViewUpdatePayload.CustomAlbumDelete(albumId)));
+            })
+            .run();
     }
 
     @FXML
@@ -258,6 +324,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     // ── Unrefined view (scene-group sections + state editing, Phase 6) ─────
 
     private void renderUnrefined() {
+        if (!unrefinedSectionsBox.getChildren()
+                                 .isEmpty()) {
+            pendingScroll = unrefinedScrollPane.getVvalue();
+        }
         unrefinedSectionsBox.getChildren()
                             .clear();
         unrefinedTileCells.clear();
@@ -297,14 +367,28 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
         List<TitledPane> sections = new ArrayList<>();
         int              index    = 1;
+        boolean          undecidedOnly = undecidedToggle.isSelected();
         for (Map.Entry<Long, List<CustomAlbumPhotoRecord>> entry : bySceneGroup.entrySet()) {
-            sections.add(buildSection("Scene Group " + index++, entry.getValue(), dataById));
+            // Numbered before filtering, so a group keeps its number in both views
+            String                       title = "Scene Group " + index++;
+            List<CustomAlbumPhotoRecord> shown = entry.getValue()
+                                                      .stream()
+                                                      .filter(r -> !undecidedOnly || isUndecided(r))
+                                                      .toList();
+            if (!shown.isEmpty()) {
+                sections.add(buildSection(title, shown, dataById));
+            }
+        }
+        if (undecidedOnly) {
+            pending.removeIf(r -> !isUndecided(r));
         }
         if (!pending.isEmpty()) {
             sections.add(buildSection("Processing...", pending, dataById));
         }
         unrefinedSectionsBox.getChildren()
                             .setAll(sections);
+        double scroll = pendingScroll;
+        Platform.runLater(() -> unrefinedScrollPane.setVvalue(scroll));
     }
 
     private TitledPane buildSection(String title, List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {
@@ -350,42 +434,26 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                .add(button);
         }
 
-        Button exceptSelectedButton = getButton(rows, groupPhotoIds);
+        Button exceptSelectedButton = getButton(groupPhotoIds);
         row.getChildren()
            .add(exceptSelectedButton);
 
         return row;
     }
 
-    private Button getButton(List<CustomAlbumPhotoRecord> rows, Set<Long> groupPhotoIds) {
+    private Button getButton(Set<Long> groupPhotoIds) {
         Button exceptSelectedButton = new Button("Mark unselected as No");
         exceptSelectedButton.setOnAction(e -> {
-            Set<Long> keep = new HashSet<>(selectedPhotoIds);
-            keep.retainAll(groupPhotoIds);
+            // Only the photos shown in this section: the Undecided view hides some of the group
+            Set<Long> others = new HashSet<>(groupPhotoIds);
+            others.removeAll(selectedPhotoIds);
             Flow.begin()
                 .cancelledBy(albumCancellationToken.snapshot())
                 .bg(() -> {
-                    // updateStateForGroupExcept is scoped by scene_group_id, so this is a
-                    // deliberate no-op for the "Processing..." (not-yet-clustered,
-                    // scene_group_id NULL) section — there's no group to scope the bulk action
-                    // to until SceneGroupingJob assigns one, which normally happens within
-                    // moments of the photos being added.
-                    Long anySceneGroupId = rows.stream()
-                                               .map(CustomAlbumPhotoRecord::getSceneGroupId)
-                                               .filter(java.util.Objects::nonNull)
-                                               .findFirst()
-                                               .orElse(null);
-                    if (anySceneGroupId == null) {
-                        return null;
-                    }
-                    customAlbumPhotoRepository.updateStateForGroupExcept(currentAlbumId, anySceneGroupId, keep, PhotoRefinementState.NO);
+                    customAlbumPhotoRepository.updateStateBulk(currentAlbumId, others, PhotoRefinementState.NO);
                     return reloadRows();
                 })
-                .fx(reloaded -> {
-                    if (reloaded != null) {
-                        applyReloadedRows(reloaded);
-                    }
-                })
+                .fx(this::applyReloadedRows)
                 .run();
         });
         return exceptSelectedButton;
@@ -398,7 +466,9 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private void applyReloadedRows(List<CustomAlbumPhotoRecord> rows) {
         currentPhotoRows = rows;
         applyLockState();
-        if (unrefinedScrollPane.isVisible()) {
+        if (acceptedToggle.isSelected()) {
+            renderRefined();
+        } else {
             renderUnrefined();
         }
     }
@@ -431,7 +501,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         tile.getStyleClass()
             .addAll(CssClasses.PHOTO_TILE, CssClasses.STATE_BORDER_PREFIX + currentState.getCssSuffix());
         tile.setFocusTraversable(true);
-        tile.setOnMouseClicked(e -> toggleTileSelection(photoId));
+        tile.setOnMouseClicked(e -> {
+            tile.requestFocus(); // without focus the number shortcuts never reach the tile
+            toggleTileSelection(photoId);
+        });
         tile.setOnKeyPressed(e -> {
             PhotoRefinementState mapped = stateForShortcutEvent(e);
             if (mapped != null) {
@@ -492,6 +565,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                                 .ifPresent(r -> r.setState(newState.getDbValue()));
                 applyBorderClass(photoId, newState);
                 applyLockState();
+                if (undecidedToggle.isSelected()
+                        && (newState == PhotoRefinementState.YES || newState == PhotoRefinementState.NO)) {
+                    renderUnrefined();
+                }
             })
             .run();
     }
@@ -518,14 +595,11 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         if (gridController != null) {
             gridController.onThumbnailReady(event);
         }
-        if (unrefinedScrollPane.isVisible()) {
-            boolean overlaps = event.getPhotoIds()
-                                    .stream()
-                                    .anyMatch(unrefinedTileCells::containsKey);
-            if (overlaps) {
-                renderUnrefined();
-            }
-        }
+        // Update the tiles in place: rebuilding the view would lose the selection and focus
+        thumbnailUtils.updateThumbnailImage(unrefinedTileCells, id -> {
+            GridCellController cell = unrefinedTileCells.get(id);
+            return cell == null ? null : cell.getGridCellData();
+        }, event);
     }
 
     /**

@@ -16,6 +16,9 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Slider?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.FlowPane?>
@@ -25,7 +28,7 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<BorderPane maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+<BorderPane fx:id="root" focusTraversable="true" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
             xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.github.curiousoddman.curious_images.ui.controller.screen.TriageController">
 
@@ -38,6 +41,21 @@
                 <Label fx:id="headerTitleLabel" styleClass="triage-header-title" text="Triage"/>
                 <Label fx:id="progressLabel" styleClass="triage-progress-label" text=""/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <HBox alignment="CENTER_LEFT" spacing="5.0">
+                    <ToggleButton fx:id="gridModeToggle" focusTraversable="false" mnemonicParsing="false"
+                                  onAction="#onModeChanged" selected="true" text="Grid">
+                        <toggleGroup>
+                            <ToggleGroup fx:id="modeToggleGroup"/>
+                        </toggleGroup>
+                    </ToggleButton>
+                    <ToggleButton fx:id="fullModeToggle" focusTraversable="false" mnemonicParsing="false"
+                                  onAction="#onModeChanged" text="Full screen" toggleGroup="$modeToggleGroup"/>
+                    <ToggleButton fx:id="carouselModeToggle" focusTraversable="false" mnemonicParsing="false"
+                                  onAction="#onModeChanged" text="Carousel" toggleGroup="$modeToggleGroup"/>
+                </HBox>
+                <Slider fx:id="carouselSlider" blockIncrement="1.0" focusTraversable="false" majorTickUnit="1.0"
+                        managed="false" max="5.0" min="1.0" minorTickCount="0" prefWidth="160.0"
+                        showTickLabels="true" showTickMarks="true" snapToTicks="true" value="3.0" visible="false"/>
                 <Button fx:id="nextGroupButton" mnemonicParsing="false" onAction="#onNextGroup"
                         text="Next Group" visible="false" managed="false"/>
                 <Button mnemonicParsing="false" onAction="#onClose" text="Close"/>
@@ -55,7 +73,7 @@
     <center>
         <StackPane BorderPane.alignment="CENTER">
 
-            <ScrollPane fitToWidth="true" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308">
+            <ScrollPane fx:id="gridScrollPane" fitToWidth="true" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308">
                 <content>
                     <FlowPane fx:id="tilesPane" hgap="10.0" vgap="10.0">
                         <padding>
@@ -64,6 +82,30 @@
                     </FlowPane>
                 </content>
             </ScrollPane>
+
+            <BorderPane fx:id="viewerPane" managed="false" minHeight="0.0" minWidth="0.0" visible="false">
+                <left>
+                    <Button fx:id="previousButton" focusTraversable="false" mnemonicParsing="false" text="&lt;"
+                            BorderPane.alignment="CENTER"/>
+                </left>
+                <center>
+                    <HBox fx:id="viewerPhotosBox" minHeight="0.0" minWidth="0.0" spacing="6.0"/>
+                </center>
+                <right>
+                    <Button fx:id="nextButton" focusTraversable="false" mnemonicParsing="false" text="&gt;"
+                            BorderPane.alignment="CENTER"/>
+                </right>
+                <bottom>
+                    <VBox alignment="CENTER" spacing="8.0">
+                        <padding>
+                            <Insets bottom="12.0" left="12.0" right="12.0" top="8.0"/>
+                        </padding>
+                        <Label fx:id="viewerCounterLabel"/>
+                        <HBox fx:id="assignButtonsBox" alignment="CENTER" spacing="8.0"/>
+                        <HBox fx:id="assignOthersButtonsBox" alignment="CENTER" spacing="8.0"/>
+                    </VBox>
+                </bottom>
+            </BorderPane>
 
             <!-- Drag targets — only made visible/managed while a tile drag is in progress
                  (see TriageController#showDragTargets/hideDragTargets). -->

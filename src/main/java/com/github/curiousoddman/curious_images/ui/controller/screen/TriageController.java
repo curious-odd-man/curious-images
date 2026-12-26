@@ -17,6 +17,28 @@ import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridM
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.beans.property.SimpleDoubleProperty;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
+import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
+import com.github.curiousoddman.curious_images.ui.nodes.triage.ZoomablePhotoPane;
+import javafx.beans.property.DoubleProperty;
+import javafx.event.ActionEvent;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import org.springframework.context.event.EventListener;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
@@ -55,7 +77,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TriageController implements Initializable {
 
-    private static final double TILE_SIZE = 160.0;
+    private static final double TILE_SIZE     = 160.0;
+    private static final double TILE_SIZE_MIN = 80.0;
+    private static final double TILE_SIZE_MAX = 640.0;
+    private static final double VIEW_ZOOM_MAX = 8.0;
+    private static final double ZOOM_STEP     = 1.15;
+    /** Originals are decoded no larger than this, to bound memory. */
+    private static final int    DECODE_SIZE   = 3000;
+    private static final int    IMAGE_CACHE   = 12;
 
     private final FxmlLoader                 fxmlLoader;
     private final PhotoGridManager           photoGridManager;
@@ -64,7 +93,34 @@ public class TriageController implements Initializable {
     private final SceneGroupRepository       sceneGroupRepository;
     private final ShortcutRegistry           shortcutRegistry;
     private final ApplicationEventPublisher  eventPublisher;
+    private final ThumbnailUtils             thumbnailUtils;
 
+    @FXML
+    public BorderPane   root;
+    @FXML
+    public ToggleButton gridModeToggle;
+    @FXML
+    public ToggleButton fullModeToggle;
+    @FXML
+    public ToggleButton carouselModeToggle;
+    @FXML
+    public Slider       carouselSlider;
+    @FXML
+    public ScrollPane   gridScrollPane;
+    @FXML
+    public BorderPane   viewerPane;
+    @FXML
+    public HBox         viewerPhotosBox;
+    @FXML
+    public Button       previousButton;
+    @FXML
+    public Button       nextButton;
+    @FXML
+    public Label        viewerCounterLabel;
+    @FXML
+    public HBox         assignButtonsBox;
+    @FXML
+    public HBox         assignOthersButtonsBox;
     @FXML
     public Label     headerTitleLabel;
     @FXML
@@ -93,11 +149,30 @@ public class TriageController implements Initializable {
     private int        groupIndex;
     private long       currentGroupId;
 
-    /**
-     * photoId -> its tile node in the current group, so a drop/shortcut can remove just that one tile.
-     */
-    private final Map<Long, Node> tileNodes = new HashMap<>();
-    private       ResourceBundle  gridCellResources;
+    /** Photos of the current group that still need a decision, in display order. */
+    private final Map<Long, GridCellData>       remaining = new LinkedHashMap<>();
+    private final Map<Long, Node>               tileNodes = new HashMap<>();
+    private final Map<Long, GridCellController> tileCells = new HashMap<>();
+    private       ResourceBundle                gridCellResources;
+
+    private final DoubleProperty tileSize = new SimpleDoubleProperty(TILE_SIZE);
+
+    private final Map<String, Image> originals = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+            return size() > IMAGE_CACHE;
+        }
+    };
+
+    private final List<ZoomablePhotoPane> viewerPanes = new ArrayList<>();
+    private       int                     activeIndex;
+    private       int                     windowStart;
+    private       double                  zoom        = 1;
+    private       double                  panX;
+    private       double                  panY;
+    private       double                  panStartX;
+    private       double                  panStartY;
+    private       int                     loadGeneration;
 
     public void setStage(Stage stage) {
         this.stage = stage;
@@ -111,15 +186,21 @@ public class TriageController implements Initializable {
         wireDragTarget(targetTopRight, PhotoRefinementState.RATHER_YES);
         wireDragTarget(targetBottomRight, PhotoRefinementState.YES);
 
-        shortcutHintLabel.setText("Drag a photo to a corner, or use a shortcut — "
-                + "Rather No: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_RATHER_NO)
-                                                  .getDisplayText()
-                + "  No: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_NO)
-                                             .getDisplayText()
-                + "  Rather Yes: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_RATHER_YES)
-                                                     .getDisplayText()
-                + "  Yes: " + shortcutRegistry.resolve(ShortcutAction.TRIAGE_MARK_YES)
-                                              .getDisplayText());
+        tileSize.set(TILE_SIZE);
+        originals.clear();
+
+        buildAssignButtons();
+        carouselSlider.valueProperty()
+                      .addListener((obs, old, value) -> {
+                          if (carouselModeToggle.isSelected()) {
+                              renderViewer();
+                          }
+                      });
+        previousButton.setOnAction(e -> move(-1));
+        nextButton.setOnAction(e -> move(1));
+        root.addEventFilter(KeyEvent.KEY_PRESSED, this::onKeyPressed);
+        root.addEventFilter(ScrollEvent.SCROLL, this::onScroll);
+        updateHint();
     }
 
     public void init(long albumId) {
@@ -135,6 +216,16 @@ public class TriageController implements Initializable {
     }
 
     private void loadCurrentGroup() {
+        remaining.clear();
+        tilesPane.getChildren()
+                 .clear();
+        tileNodes.clear();
+        tileCells.clear();
+        activeIndex = 0;
+        windowStart = 0;
+        resetZoom();
+        int generation = ++loadGeneration;
+
         if (groupIndex >= pendingGroupIds.size()) {
             finishTriage();
             return;
@@ -143,10 +234,12 @@ public class TriageController implements Initializable {
         progressLabel.setText("Group " + (groupIndex + 1) + " of " + pendingGroupIds.size());
         nextGroupButton.setVisible(false);
         nextGroupButton.setManaged(false);
+        renderViewer();
 
+        long groupId = currentGroupId;
         Flow.begin()
             .bg(() -> {
-                List<CustomAlbumPhotoRecord> rows = customAlbumPhotoRepository.findUnassignedByAlbumAndGroup(albumId, currentGroupId);
+                List<CustomAlbumPhotoRecord> rows = customAlbumPhotoRepository.findUnassignedByAlbumAndGroup(albumId, groupId);
                 List<Long> photoIds = rows.stream()
                                           .map(CustomAlbumPhotoRecord::getPhotoId)
                                           .toList();
@@ -155,66 +248,324 @@ public class TriageController implements Initializable {
                                                                    .collect(Collectors.toMap(GridCellData::mediaId, d -> d));
                 return new LoadedGroup(rows, dataById);
             })
-            .fx(loaded -> renderGroup(loaded.rows(), loaded.dataById()))
+            .fx(loaded -> {
+                if (generation == loadGeneration) {
+                    renderGroup(loaded.rows(), loaded.dataById());
+                }
+            })
             .run();
     }
 
     private record LoadedGroup(List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {}
 
     private void renderGroup(List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {
-        tilesPane.getChildren()
-                 .clear();
-        tileNodes.clear();
         for (CustomAlbumPhotoRecord row : rows) {
             GridCellData data = dataById.get(row.getPhotoId());
             if (data != null) {
+                remaining.put(row.getPhotoId(), data);
                 Node tile = buildDraggableTile(row.getPhotoId(), data);
                 tileNodes.put(row.getPhotoId(), tile);
                 tilesPane.getChildren()
                          .add(tile);
             }
         }
-        if (rows.isEmpty()) {
+        if (remaining.isEmpty()) {
             // Nothing left Unassigned in this group (e.g. re-entering triage after a manual edit
             // elsewhere already resolved it) — skip straight to the next one.
             advanceGroup();
+            return;
         }
+        renderViewer();
     }
 
     private Node buildDraggableTile(long photoId, GridCellData data) {
         LoadedFxml<GridCellController> loaded         = fxmlLoader.load(FxmlView.PHOTO_CELL, gridCellResources);
         GridCellController             cellController = loaded.controller();
-        cellController.bindThumbnailSize(new SimpleDoubleProperty(TILE_SIZE));
+        cellController.bindThumbnailSize(tileSize);
         cellController.showPlaceholder(data);
         cellController.showImage(data);
+        tileCells.put(photoId, cellController);
         javafx.scene.Parent cellNode = loaded.parent();
-        cellNode.setStyle("-fx-pref-width: " + TILE_SIZE + "; -fx-pref-height: " + TILE_SIZE + ";");
         cellNode.setFocusTraversable(true);
+        cellNode.setOnMousePressed(e -> cellNode.requestFocus()); // shortcuts act on the focused tile
 
-        cellNode.setOnDragDetected(e -> {
-            var              db      = cellNode.startDragAndDrop(TransferMode.MOVE);
-            ClipboardContent content = new ClipboardContent();
-            content.putString(String.valueOf(photoId));
-            db.setContent(content);
-            cellNode.getStyleClass()
-                    .add(CssClasses.DRAGGING_TILE);
-            showDragTargets();
-            e.consume();
-        });
-        cellNode.setOnDragDone(e -> {
-            cellNode.getStyleClass()
-                    .remove(CssClasses.DRAGGING_TILE);
-            hideDragTargets();
-            e.consume();
-        });
+        makeDraggable(cellNode, photoId);
         cellNode.setOnKeyPressed(e -> {
-            PhotoRefinementState mapped = stateForShortcutEvent(e);
+            PhotoRefinementState mapped = stateForShortcutEvent(e, TRIAGE_SHORTCUT_STATES);
+            if (mapped == null) {
+                mapped = stateForShortcutEvent(e, VIEWER_SHORTCUT_STATES);
+            }
             if (mapped != null) {
-                applyState(photoId, mapped);
+                applyState(photoId, mapped, false);
+                e.consume();
             }
         });
 
         return cellNode;
+    }
+
+    private void makeDraggable(Node node, long photoId) {
+        node.setOnDragDetected(e -> {
+            if (e.isControlDown()) {
+                return; // Ctrl+drag pans a zoomed photo
+            }
+            var              db      = node.startDragAndDrop(TransferMode.MOVE);
+            ClipboardContent content = new ClipboardContent();
+            content.putString(String.valueOf(photoId));
+            db.setContent(content);
+            GridCellData data = remaining.get(photoId);
+            if (node instanceof ZoomablePhotoPane && data != null && data.image() != null) {
+                SnapshotParameters parameters = new SnapshotParameters();
+                ImageView          preview    = new ImageView(data.image());
+                preview.setPreserveRatio(true);
+                preview.setFitWidth(TILE_SIZE);
+                preview.setFitHeight(TILE_SIZE);
+                db.setDragView(preview.snapshot(parameters, null));
+            }
+            node.getStyleClass()
+                .add(CssClasses.DRAGGING_TILE);
+            showDragTargets();
+            e.consume();
+        });
+        node.setOnDragDone(e -> {
+            node.getStyleClass()
+                .remove(CssClasses.DRAGGING_TILE);
+            hideDragTargets();
+            e.consume();
+        });
+    }
+
+    // ── Full screen / carousel ──────────────────────────────────────────────
+
+    @FXML
+    public void onModeChanged(ActionEvent event) {
+        ((ToggleButton) event.getSource()).setSelected(true); // one mode is always active
+        boolean grid = gridModeToggle.isSelected();
+        gridScrollPane.setVisible(grid);
+        gridScrollPane.setManaged(grid);
+        viewerPane.setVisible(!grid);
+        viewerPane.setManaged(!grid);
+        carouselSlider.setVisible(carouselModeToggle.isSelected());
+        carouselSlider.setManaged(carouselModeToggle.isSelected());
+        resetZoom();
+        updateHint();
+        renderViewer();
+        root.requestFocus();
+    }
+
+    private void renderViewer() {
+        if (!viewerPane.isVisible()) {
+            return;
+        }
+        List<GridCellData> photos = List.copyOf(remaining.values());
+        viewerPhotosBox.getChildren()
+                       .clear();
+        viewerPanes.clear();
+
+        boolean empty = photos.isEmpty();
+        assignButtonsBox.setDisable(empty);
+        assignOthersButtonsBox.setDisable(empty);
+        previousButton.setDisable(empty);
+        nextButton.setDisable(empty);
+        if (empty) {
+            viewerCounterLabel.setText("");
+            return;
+        }
+
+        int slots = fullModeToggle.isSelected() ? 1 : (int) Math.round(carouselSlider.getValue());
+        int shown = Math.min(slots, photos.size());
+        activeIndex = Math.clamp(activeIndex, 0, photos.size() - 1);
+        windowStart = Math.clamp(windowStart, Math.max(0, activeIndex - shown + 1), activeIndex);
+        windowStart = Math.min(windowStart, photos.size() - shown);
+
+        for (int i = windowStart; i < windowStart + shown; i++) {
+            viewerPhotosBox.getChildren()
+                           .add(buildViewerSlot(photos.get(i), i, shown > 1));
+        }
+
+        previousButton.setDisable(activeIndex == 0);
+        nextButton.setDisable(activeIndex == photos.size() - 1);
+        String name = photos.get(activeIndex)
+                            .media()
+                            .getFilename();
+        viewerCounterLabel.setText("Photo " + (activeIndex + 1) + " of " + photos.size()
+                + (shown > 1 ? "  (showing " + (windowStart + 1) + "–" + (windowStart + shown) + ")" : "")
+                + "  ·  " + name);
+    }
+
+    private Node buildViewerSlot(GridCellData data, int index, boolean highlight) {
+        ZoomablePhotoPane pane = new ZoomablePhotoPane();
+        viewerPanes.add(pane);
+        showBestImage(pane, data);
+        pane.setView(zoom, panX, panY);
+        makeDraggable(pane, data.mediaId());
+        pane.setOnMousePressed(e -> {
+            panStartX = e.getX() / pane.getWidth() - panX;
+            panStartY = e.getY() / pane.getHeight() - panY;
+        });
+        pane.setOnMouseDragged(e -> {
+            if (e.isControlDown() && zoom > 1) {
+                double limit = (zoom - 1) / 2;
+                panX = Math.clamp(e.getX() / pane.getWidth() - panStartX, -limit, limit);
+                panY = Math.clamp(e.getY() / pane.getHeight() - panStartY, -limit, limit);
+                applyZoom();
+            }
+        });
+        pane.setOnMouseClicked(e -> {
+            if (activeIndex != index) {
+                activeIndex = index;
+                renderViewer();
+            }
+        });
+
+        StackPane frame = new StackPane(pane);
+        frame.setStyle("-fx-padding: 4; -fx-border-width: 3; -fx-border-color: "
+                + (highlight && index == activeIndex ? "#2979FF" : "transparent") + ";");
+        frame.setMinSize(0, 0);
+        frame.setPrefWidth(0); // equal share of the width, whatever the photo's size
+        HBox.setHgrow(frame, Priority.ALWAYS);
+        return frame;
+    }
+
+    /** The thumbnail at once, replaced by the original as soon as that has decoded. */
+    private void showBestImage(ZoomablePhotoPane pane, GridCellData data) {
+        Image thumbnail = data.image();
+        pane.show(thumbnail, 0); // thumbnails are already upright
+
+        String path = data.media()
+                          .getAbsolutePath();
+        if (path == null || data.isVideo() || !new File(path).isFile()) {
+            return;
+        }
+        Image original = originals.computeIfAbsent(path, p -> new Image(new File(p).toURI()
+                                                                                   .toString(),
+                DECODE_SIZE, DECODE_SIZE, true, true, true));
+        Integer degrees  = data.media()
+                               .getRotationDegrees();
+        double  rotation = degrees == null ? 0 : degrees;
+        if (original.getProgress() >= 1) {
+            if (!original.isError()) {
+                pane.show(original, rotation);
+            }
+            return;
+        }
+        original.progressProperty()
+                .addListener((obs, old, progress) -> {
+                    // Formats JavaFX cannot decode (e.g. RAW) end in an error: keep the thumbnail
+                    if (progress.doubleValue() >= 1 && !original.isError() && viewerPanes.contains(pane)) {
+                        pane.show(original, rotation);
+                    }
+                });
+    }
+
+    private void move(int delta) {
+        int next = Math.clamp(activeIndex + delta, 0, Math.max(0, remaining.size() - 1));
+        if (next != activeIndex) {
+            activeIndex = next;
+            resetZoom();
+            renderViewer();
+        }
+    }
+
+    private void onKeyPressed(KeyEvent event) {
+        if (!viewerPane.isVisible()) {
+            return;
+        }
+        if (event.getCode() == KeyCode.LEFT) {
+            move(-1);
+            event.consume();
+        } else if (event.getCode() == KeyCode.RIGHT) {
+            move(1);
+            event.consume();
+        } else {
+            PhotoRefinementState state = stateForShortcutEvent(event, VIEWER_SHORTCUT_STATES);
+            if (state != null) {
+                applyToActive(state, false);
+                event.consume();
+            }
+        }
+    }
+
+    private void onScroll(ScrollEvent event) {
+        if (!event.isControlDown() || event.getDeltaY() == 0) {
+            return;
+        }
+        double factor = event.getDeltaY() > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+        if (viewerPane.isVisible()) {
+            zoom = Math.clamp(zoom * factor, 1, VIEW_ZOOM_MAX);
+            double limit = (zoom - 1) / 2;
+            panX = Math.clamp(panX, -limit, limit);
+            panY = Math.clamp(panY, -limit, limit);
+            applyZoom();
+        } else {
+            tileSize.set(Math.clamp(tileSize.get() * factor, TILE_SIZE_MIN, TILE_SIZE_MAX));
+        }
+        event.consume(); // otherwise the grid scrolls while zooming
+    }
+
+    private void resetZoom() {
+        zoom = 1;
+        panX = 0;
+        panY = 0;
+        applyZoom();
+    }
+
+    private void applyZoom() {
+        viewerPanes.forEach(p -> p.setView(zoom, panX, panY));
+    }
+
+    private void buildAssignButtons() {
+        assignButtonsBox.getChildren()
+                        .clear();
+        assignOthersButtonsBox.getChildren()
+                              .clear();
+        assignOthersButtonsBox.getChildren()
+                              .add(new Label("And mark the others No:"));
+        for (PhotoRefinementState state : List.of(PhotoRefinementState.NO, PhotoRefinementState.RATHER_NO,
+                PhotoRefinementState.RATHER_YES, PhotoRefinementState.YES)) {
+            assignButtonsBox.getChildren()
+                            .add(assignButton(state, state.getDisplayLabel(), false));
+            assignOthersButtonsBox.getChildren()
+                                  .add(assignButton(state, state.getDisplayLabel() + " + others No", true));
+        }
+    }
+
+    private Button assignButton(PhotoRefinementState state, String text, boolean othersNo) {
+        Button button = new Button(text);
+        button.getStyleClass()
+              .add(CssClasses.STATE_BADGE_PREFIX + state.getCssSuffix());
+        button.setFocusTraversable(false);
+        button.setOnAction(e -> applyToActive(state, othersNo));
+        return button;
+    }
+
+    private void applyToActive(PhotoRefinementState state, boolean othersNo) {
+        List<Long> ids = List.copyOf(remaining.keySet());
+        if (activeIndex < ids.size()) {
+            applyState(ids.get(activeIndex), state, othersNo);
+        }
+    }
+
+    private void updateHint() {
+        boolean              grid    = gridModeToggle.isSelected();
+        List<ShortcutAction> actions = grid
+                ? List.of(ShortcutAction.TRIAGE_MARK_NO, ShortcutAction.TRIAGE_MARK_RATHER_NO,
+                          ShortcutAction.TRIAGE_MARK_RATHER_YES, ShortcutAction.TRIAGE_MARK_YES)
+                : List.of(ShortcutAction.VIEWER_MARK_NO, ShortcutAction.VIEWER_MARK_RATHER_NO,
+                          ShortcutAction.VIEWER_MARK_RATHER_YES, ShortcutAction.VIEWER_MARK_YES);
+        List<String> keys = actions.stream()
+                                   .map(a -> shortcutRegistry.resolve(a)
+                                                             .getDisplayText())
+                                   .toList();
+        shortcutHintLabel.setText((grid ? "Drag a photo to a corner, or click it and press — " : "Drag to a corner, or press — ")
+                + "No: " + keys.get(0) + "  Rather No: " + keys.get(1)
+                + "  Rather Yes: " + keys.get(2) + "  Yes: " + keys.get(3)
+                + (grid ? "  ·  Ctrl+scroll: tile size" : "  ·  Arrows: previous/next  ·  Ctrl+scroll: zoom  ·  Ctrl+drag: pan"));
+    }
+
+    @EventListener
+    public void onThumbnailReady(ThumbnailsReadyEvent event) {
+        thumbnailUtils.updateThumbnailImage(tileCells, remaining::get, event);
     }
 
     private static final Map<ShortcutAction, PhotoRefinementState> TRIAGE_SHORTCUT_STATES = Map.of(
@@ -223,11 +574,18 @@ public class TriageController implements Initializable {
             ShortcutAction.TRIAGE_MARK_RATHER_YES, PhotoRefinementState.RATHER_YES,
             ShortcutAction.TRIAGE_MARK_YES, PhotoRefinementState.YES);
 
+    private static final Map<ShortcutAction, PhotoRefinementState> VIEWER_SHORTCUT_STATES = Map.of(
+            ShortcutAction.VIEWER_MARK_NO, PhotoRefinementState.NO,
+            ShortcutAction.VIEWER_MARK_RATHER_NO, PhotoRefinementState.RATHER_NO,
+            ShortcutAction.VIEWER_MARK_RATHER_YES, PhotoRefinementState.RATHER_YES,
+            ShortcutAction.VIEWER_MARK_YES, PhotoRefinementState.YES);
+
     /**
-     * Matches the pressed key against every TRIAGE_* action's current (possibly user-rebound) binding.
+     * Matches the pressed key against each action's current (possibly user-rebound) binding.
      */
-    private PhotoRefinementState stateForShortcutEvent(javafx.scene.input.KeyEvent event) {
-        for (var entry : TRIAGE_SHORTCUT_STATES.entrySet()) {
+    private PhotoRefinementState stateForShortcutEvent(KeyEvent event,
+                                                       Map<ShortcutAction, PhotoRefinementState> shortcuts) {
+        for (var entry : shortcuts.entrySet()) {
             if (shortcutRegistry.resolve(entry.getKey())
                                 .match(event)) {
                 return entry.getValue();
@@ -261,7 +619,7 @@ public class TriageController implements Initializable {
             target.getStyleClass()
                   .removeAll(CssClasses.DRAG_TARGET_ACTIVE, activeClass);
             if (string != null) {
-                applyState(Long.parseLong(string), state);
+                applyState(Long.parseLong(string), state, false);
             }
             e.setDropCompleted(true);
             e.consume();
@@ -278,43 +636,63 @@ public class TriageController implements Initializable {
         dragTargetsGrid.setManaged(false);
     }
 
-    private void applyState(long photoId, PhotoRefinementState newState) {
+    /**
+     * @param othersNo also mark every other still-undecided photo of the group as No
+     */
+    private void applyState(long photoId, PhotoRefinementState newState, boolean othersNo) {
+        if (!remaining.containsKey(photoId)) {
+            return;
+        }
+        Set<Long> others = new HashSet<>();
+        if (othersNo) {
+            others.addAll(remaining.keySet());
+            others.remove(photoId);
+        }
+        // Removed at once, so a quick second key press applies to the next photo, not this one
+        removeFromGroup(photoId);
+        others.forEach(this::removeFromGroup);
+
         Flow.begin()
             .bg(() -> {
                 customAlbumPhotoRepository.updateState(albumId, photoId, newState);
+                if (!others.isEmpty()) {
+                    customAlbumPhotoRepository.updateStateBulk(albumId, others, PhotoRefinementState.NO);
+                }
                 eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
             })
-            .fx(() -> {
-                Node tile = tileNodes.remove(photoId);
-                if (tile != null) {
-                    tilesPane.getChildren()
-                             .remove(tile);
-                }
-                if (newState == PhotoRefinementState.YES) {
-                    // Spec §5: once any photo in the group is marked Yes, the user *may* choose
-                    // to advance (remaining Unassigned photos become RatherNo if they do) —
-                    // showing the button here, not auto-advancing immediately, is what makes
-                    // that "may choose to" optional rather than forced.
-                    nextGroupButton.setVisible(true);
-                    nextGroupButton.setManaged(true);
-                }
-                if (tileNodes.isEmpty()) {
-                    // Every photo in the group now has a state — auto-advance regardless of
-                    // whether it happened via the Next Group button or by resolving them all
-                    // individually (spec §5's auto-advance applies either way).
-                    advanceGroup();
-                }
-            })
             .run();
+
+        if (newState == PhotoRefinementState.YES) {
+            // Spec §5: once any photo in the group is marked Yes, the user *may* choose
+            // to advance (remaining Unassigned photos become RatherNo if they do)
+            nextGroupButton.setVisible(true);
+            nextGroupButton.setManaged(true);
+        }
+        if (remaining.isEmpty()) {
+            advanceGroup();
+        } else {
+            resetZoom();
+            renderViewer();
+        }
+    }
+
+    private void removeFromGroup(long photoId) {
+        remaining.remove(photoId);
+        tileCells.remove(photoId);
+        Node tile = tileNodes.remove(photoId);
+        if (tile != null) {
+            tilesPane.getChildren()
+                     .remove(tile);
+        }
     }
 
     @FXML
     public void onNextGroup() {
-        Set<Long> remaining = Set.copyOf(tileNodes.keySet());
+        Set<Long> undecided = Set.copyOf(remaining.keySet());
         Flow.begin()
             .bg(() -> {
-                if (!remaining.isEmpty()) {
-                    customAlbumPhotoRepository.updateStateBulk(albumId, remaining, PhotoRefinementState.RATHER_NO);
+                if (!undecided.isEmpty()) {
+                    customAlbumPhotoRepository.updateStateBulk(albumId, undecided, PhotoRefinementState.RATHER_NO);
                     eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
                 }
             })
