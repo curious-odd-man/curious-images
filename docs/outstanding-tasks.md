@@ -7,6 +7,7 @@
    4. selected photos context menu
 2. Confirmation dialog showing number of items and size to be deleted and path to containing directory
 3. Deletion moves items to recycle bin
+4. Delete album button must be in a treeview context menu, it should not be near view switch buttons.
 
 ## Scenario that did not work as expected
 
@@ -31,3 +32,7 @@ Don't guess, ask questions.
 Conduct performance review and suggest improvements for usability and performance.
 Create an md files with recommendations.
 Also look at UI UX fixes that may be necessary.
+
+# Icons for buttons, actions etc
+
+Suggest icons (ikonli?) to be used in buttons, actions, menus etc...
