@@ -205,7 +205,7 @@ public class RightPanelController implements Initializable {
         ObservableList<Node> personsChildren = personsPane.getChildren();
         personsChildren.clear();
         for (PersonDetails person : persons) {
-            Node chip = createChip(requireNonNullElse(person.personName(), "unnamed"), "");
+            Node chip = createChip(person.displayName(), "");
             personsChildren.add(chip);
         }
 

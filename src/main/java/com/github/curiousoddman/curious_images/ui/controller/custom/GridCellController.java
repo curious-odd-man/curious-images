@@ -255,7 +255,7 @@ public class GridCellController implements Initializable {
         registerHoverTooltip(iconsTooltip, gps(media.getGpsLat(), media.getGpsLon()), gpsIcon);
         registerHoverTooltip(iconsTooltip, data.persons()
                                                .stream()
-                                               .map(PersonDetails::personName)
+                                               .map(PersonDetails::displayName)
                                                .collect(Collectors.joining("\n")), faceCountLabel, faceIcon);
     }
 
