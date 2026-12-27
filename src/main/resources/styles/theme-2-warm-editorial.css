@@ -194,6 +194,11 @@
     -fx-border-color: transparent;
 }
 
+/* Icons follow the label colour on filled buttons */
+.button:default FontIcon {
+    -fx-icon-color: #faf6f0;
+}
+
 .button:default:hover {
     -fx-background-color: -accent-hover;
 }
@@ -509,6 +514,11 @@ FontIcon {
 .album-view-toggle-bar .toggle-button:selected {
     -fx-background-color: -accent;
     -fx-text-fill: -bg-elevated;
+}
+
+/* Icons follow the label colour on filled buttons */
+.album-view-toggle-bar .toggle-button:selected FontIcon {
+    -fx-icon-color: -bg-elevated;
 }
 
 .custom-album-photo-tile {

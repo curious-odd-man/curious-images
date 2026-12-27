@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -29,8 +30,16 @@
         <!-- List of paths to be imported (populated from DnD or file chooser) -->
         <ListView fx:id="sourcePathsList" prefHeight="110.0" />
         <HBox spacing="8.0">
-            <Button text="Browse…"         onAction="#onBrowseSource"     mnemonicParsing="false" />
-            <Button text="Remove selected" onAction="#onRemoveSourceEntry" mnemonicParsing="false" />
+            <Button text="Browse…"         onAction="#onBrowseSource"     mnemonicParsing="false">
+                <graphic>
+                    <FontIcon iconLiteral="bi-folder2-open" iconSize="16"/>
+                </graphic>
+            </Button>
+            <Button text="Remove selected" onAction="#onRemoveSourceEntry" mnemonicParsing="false">
+                <graphic>
+                    <FontIcon iconLiteral="bi-dash-circle" iconSize="16"/>
+                </graphic>
+            </Button>
         </HBox>
     </VBox>
 
@@ -58,7 +67,11 @@
             <Label text="Destination:" />
             <TextField fx:id="destinationField" promptText="Choose destination folder…"
                        HBox.hgrow="ALWAYS" editable="false" />
-            <Button text="Browse…" onAction="#onBrowseDestination" mnemonicParsing="false" />
+            <Button text="Browse…" onAction="#onBrowseDestination" mnemonicParsing="false">
+                <graphic>
+                    <FontIcon iconLiteral="bi-folder2-open" iconSize="16"/>
+                </graphic>
+            </Button>
         </HBox>
     </VBox>
 
@@ -82,7 +95,11 @@
     <HBox alignment="CENTER_RIGHT" spacing="8.0">
         <Button text="Start import" onAction="#onStartImport"
                 defaultButton="true" mnemonicParsing="false"
-                styleClass="bold-label" />
+                styleClass="bold-label">
+            <graphic>
+                <FontIcon iconLiteral="bi-download" iconSize="16"/>
+            </graphic>
+        </Button>
         <Button text="Cancel" onAction="#onCancel" mnemonicParsing="false" />
     </HBox>
 </VBox>

@@ -14,6 +14,7 @@
       • Storage — staged in the text fields, only written (to a restart-required properties
         file) when "Save storage paths" is clicked.
 -->
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import com.github.curiousoddman.curious_images.ui.nodes.DurationSpinner?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
@@ -157,7 +158,11 @@
                             </HBox>
                             <HBox alignment="CENTER_RIGHT">
                                 <Button mnemonicParsing="false" onAction="#onSaveStorageSettings"
-                                        text="Save storage paths"/>
+                                        text="Save storage paths">
+                                    <graphic>
+                                        <FontIcon iconLiteral="bi-save" iconSize="16"/>
+                                    </graphic>
+                                </Button>
                             </HBox>
                         </VBox>
                     </VBox>

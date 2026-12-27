@@ -149,7 +149,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         if (actions.isMissing(item)) {
             menu.getItems()
                 .addAll(menuItem("Locate files...", "bi-search", () -> actions.locate(item)),
-                        menuItem("Delete from library", "bi-trash", () -> actions.delete(item)));
+                        danger(menuItem("Delete from library", "bi-eraser", () -> actions.delete(item))));
         } else {
             if (payload instanceof NodePayload.FolderPayload) {
                 menu.getItems()
@@ -168,11 +168,11 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                     || payload instanceof NodePayload.UndatedPayload) {
                 menu.getItems()
                     .addAll(new SeparatorMenuItem(),
-                            menuItem("Delete...", "bi-trash", () -> actions.delete(item)));
+                            danger(menuItem("Delete...", "bi-trash", () -> actions.delete(item))));
             } else if (payload instanceof NodePayload.CustomAlbumPayload) {
                 menu.getItems()
                     .addAll(new SeparatorMenuItem(),
-                            menuItem("Delete album...", "bi-trash", () -> actions.delete(item)));
+                            danger(menuItem("Delete album...", "bi-journal-x", () -> actions.delete(item))));
             }
         }
         if (openMenu != null) {
@@ -186,6 +186,13 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     private static MenuItem menuItem(String text, String icon, Runnable action) {
         MenuItem menuItem = new MenuItem(text, new FontIcon(icon));
         menuItem.setOnAction(e -> action.run());
+        return menuItem;
+    }
+
+    private static MenuItem danger(MenuItem menuItem) {
+        menuItem.getGraphic()
+                .getStyleClass()
+                .add("icon-danger");
         return menuItem;
     }
 

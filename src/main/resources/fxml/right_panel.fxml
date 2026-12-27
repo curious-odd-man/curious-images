@@ -18,9 +18,9 @@
                       <Font name="System Bold" size="15.0" />
                   </font>
               </Label>
-             <Button mnemonicParsing="false" onAction="#onHideDetails" HBox.hgrow="NEVER">
+             <Button mnemonicParsing="false" onAction="#onHideDetails" HBox.hgrow="NEVER"><tooltip><Tooltip text="Close details"/></tooltip>
                  <graphic>
-                     <FontIcon styleClass="icon-danger" iconLiteral="bi-x-octagon-fill" iconSize="18" />
+                     <FontIcon iconLiteral="bi-x" iconSize="18" />
                  </graphic>
              </Button>
          </children>

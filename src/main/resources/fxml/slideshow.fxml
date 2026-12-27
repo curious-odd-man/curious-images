@@ -5,6 +5,7 @@
   The controller is responsible for wiring mouse / keyboard / scroll handlers in code.
 -->
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.image.*?>
@@ -56,30 +57,42 @@
             <Insets left="12.0" top="12.0" />
         </StackPane.margin>
     </Label>
-    <Button fx:id="closeButton" text="✕" StackPane.alignment="TOP_RIGHT">
+    <Button fx:id="closeButton" StackPane.alignment="TOP_RIGHT">
+        <graphic>
+            <FontIcon iconLiteral="bi-x" iconSize="20"/>
+        </graphic>
+        <tooltip>
+            <Tooltip text="Close"/>
+        </tooltip>
         <StackPane.margin>
             <Insets right="12.0" top="12.0" />
         </StackPane.margin>
     </Button>
 
     <!-- Prev button - left edge -->
-    <Button fx:id="prevButton" text="❮" StackPane.alignment="CENTER_LEFT">
+    <Button fx:id="prevButton" StackPane.alignment="CENTER_LEFT">
+        <graphic>
+            <FontIcon iconLiteral="bi-chevron-left" iconSize="28"/>
+        </graphic>
+        <tooltip>
+            <Tooltip text="Previous"/>
+        </tooltip>
         <StackPane.margin>
             <Insets left="12.0" />
         </StackPane.margin>
-        <font>
-            <Font size="28.0" />
-        </font>
     </Button>
 
     <!-- Next button - right edge -->
-    <Button fx:id="nextButton" text="❯" StackPane.alignment="CENTER_RIGHT">
+    <Button fx:id="nextButton" StackPane.alignment="CENTER_RIGHT">
+        <graphic>
+            <FontIcon iconLiteral="bi-chevron-right" iconSize="28"/>
+        </graphic>
+        <tooltip>
+            <Tooltip text="Next"/>
+        </tooltip>
         <StackPane.margin>
             <Insets right="12.0" />
         </StackPane.margin>
-        <font>
-            <Font size="28.0" />
-        </font>
     </Button>
 
 </StackPane>

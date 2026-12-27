@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import org.kordamp.ikonli.javafx.FontIcon;
 import com.github.curiousoddman.curious_images.config.AiConfig;
 import com.github.curiousoddman.curious_images.config.AiExecutionProvider;
 import com.github.curiousoddman.curious_images.config.AiSettingsService;
@@ -255,7 +256,7 @@ public class SettingsController implements Initializable {
         setButtonTextFromBinding(captureButton, action);
         captureButton.setOnAction(e -> beginCapture(captureButton, action));
 
-        Button resetButton = new Button("Reset");
+        Button resetButton = new Button("Reset", new FontIcon("bi-arrow-counterclockwise"));
         resetButton.setOnAction(e -> {
             shortcutRegistry.resetToDefault(action);
             setButtonTextFromBinding(captureButton, action);

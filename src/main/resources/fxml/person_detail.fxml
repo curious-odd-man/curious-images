@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.image.*?>
@@ -34,9 +35,17 @@
                                                visible="false"/>
                         </StackPane>
                         <Button fx:id="browseFacesButton" disable="true" maxWidth="1.7976931348623157E308"
-                                onAction="#onBrowseFaces" text="Browse faces…"/>
+                                onAction="#onBrowseFaces" text="Browse faces…">
+                            <graphic>
+                                <FontIcon iconLiteral="bi-person-square" iconSize="16"/>
+                            </graphic>
+                        </Button>
                         <Button fx:id="mergeIntoButton" disable="true" maxWidth="1.7976931348623157E308"
-                                onAction="#onMergeInto" text="Merge into…"/>
+                                onAction="#onMergeInto" text="Merge into…">
+                            <graphic>
+                                <FontIcon iconLiteral="bi-people" iconSize="16"/>
+                            </graphic>
+                        </Button>
                     </VBox>
 
                     <!-- ── Editable info fields ── -->

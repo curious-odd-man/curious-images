@@ -80,7 +80,7 @@ public class GridContextMenu {
         MenuItem rotate180 = new MenuItem("Rotate 180°", new FontIcon(ARROW_REPEAT));
         rotate180.setOnAction(ev -> rotateCurrentPhoto(media, Rotate.ROTATE_180));
 
-        MenuItem setRotation = new MenuItem("Set rotation...", new FontIcon(ARROW_REPEAT));
+        MenuItem setRotation = new MenuItem("Set rotation...", new FontIcon("bi-bounding-box"));
         setRotation.setOnAction(ev -> MetadataEditDialogs
                 .askRotationDegrees(parent.getScene()
                                           .getWindow(), media.getRotationDegrees() != null ? media.getRotationDegrees() : 0)
@@ -151,7 +151,7 @@ public class GridContextMenu {
                                         .bg(() -> photoRotationService.rotateRelativeBulk(mediaIds, Rotate.ROTATE_180))
                                         .run());
 
-        MenuItem setRotation = new MenuItem("Set rotation... (" + count + " selected)", new FontIcon(ARROW_REPEAT));
+        MenuItem setRotation = new MenuItem("Set rotation... (" + count + " selected)", new FontIcon("bi-bounding-box"));
         setRotation.setOnAction(ev -> MetadataEditDialogs
                 .askRotationDegrees(parent.getScene()
                                           .getWindow(), 0)
@@ -225,7 +225,7 @@ public class GridContextMenu {
     }
 
     private MenuItem deleteItem(Parent parent, Set<Long> mediaIds, ViewContext context, Runnable onRemoved, String text) {
-        MenuItem item = new MenuItem(text, new FontIcon("bi-trash"));
+        MenuItem item = new MenuItem(text, dangerIcon("bi-trash"));
         item.setOnAction(ev -> mediaActions.delete(parent, mediaIds, context, onRemoved));
         return item;
     }
@@ -233,9 +233,16 @@ public class GridContextMenu {
     private List<MenuItem> missingItems(Parent parent, Set<Long> mediaIds, Runnable onRemoved, String suffix) {
         MenuItem locate = new MenuItem("Locate files..." + suffix, new FontIcon("bi-search"));
         locate.setOnAction(ev -> mediaActions.locate(parent, mediaIds, onRemoved));
-        MenuItem forget = new MenuItem("Delete from library" + suffix, new FontIcon("bi-trash"));
+        MenuItem forget = new MenuItem("Delete from library" + suffix, dangerIcon("bi-eraser"));
         forget.setOnAction(ev -> mediaActions.deleteFromLibrary(parent, mediaIds, onRemoved));
         return List.of(locate, forget);
+    }
+
+    private static FontIcon dangerIcon(String literal) {
+        FontIcon icon = new FontIcon(literal);
+        icon.getStyleClass()
+            .add("icon-danger");
+        return icon;
     }
 
     private static void collectPayloads(TreeItem<LibraryTreeNode> item, List<NodePayload> target) {

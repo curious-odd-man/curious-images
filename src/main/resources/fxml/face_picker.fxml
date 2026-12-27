@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -37,7 +38,11 @@
                 <Insets bottom="12.0" left="12.0" right="12.0" top="8.0" />
             </padding>
             <Label fx:id="selectionCountLabel" styleClass="muted-text" HBox.hgrow="ALWAYS" />
-            <Button fx:id="moveSelectedMenuButton" mnemonicParsing="false" onAction="#onMoveSelected" text="Move Selected to…" />
+            <Button fx:id="moveSelectedMenuButton" mnemonicParsing="false" onAction="#onMoveSelected" text="Move Selected to…">
+                <graphic>
+                    <FontIcon iconLiteral="bi-arrow-right-square" iconSize="16"/>
+                </graphic>
+            </Button>
             <Button fx:id="cancelButton" cancelButton="true" onAction="#onCancel" text="Cancel" />
         </HBox>
     </bottom>

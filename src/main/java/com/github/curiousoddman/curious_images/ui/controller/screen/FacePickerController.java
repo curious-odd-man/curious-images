@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import org.kordamp.ikonli.javafx.FontIcon;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ClusterRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.PersonRecord;
@@ -259,6 +260,7 @@ public class FacePickerController implements Initializable {
         ContextMenu menu = new ContextMenu();
 
         MenuItem confirmItem = new MenuItem("Confirm (" + targetIds.size() + ")");
+        confirmItem.setGraphic(new FontIcon("bi-check2"));
         confirmItem.setOnAction(e -> {
             targetIds.forEach(personCorrectionService::confirmFace);
             correctionsHappened = true;
@@ -268,11 +270,13 @@ public class FacePickerController implements Initializable {
             .add(confirmItem);
 
         MenuItem notThisPersonItem = new MenuItem("Not this person…");
+        notThisPersonItem.setGraphic(new FontIcon("bi-person-x"));
         notThisPersonItem.setOnAction(e -> promptDestinationDialog(targetIds));
         menu.getItems()
             .add(notThisPersonItem);
 
         MenuItem excludeItem = new MenuItem("Exclude (\"not a person\")");
+        excludeItem.setGraphic(new FontIcon("bi-slash-circle"));
         excludeItem.setOnAction(e -> confirmAndExclude(targetIds));
         menu.getItems()
             .add(excludeItem);

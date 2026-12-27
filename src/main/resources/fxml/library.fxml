@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -46,8 +47,19 @@
                                                 <Insets bottom="4.0" left="10.0" right="10.0" top="6.0" />
                                             </padding>
                                             <TextField fx:id="searchField" promptText="Search photos... (semantic / AI)" HBox.hgrow="ALWAYS" />
-                                            <Button fx:id="searchButton" mnemonicParsing="false" onAction="#onSearchClicked" text="Search" />
-                                            <Button fx:id="clearSearchButton" mnemonicParsing="false" onAction="#onClearSearchClicked" text="✕" visible="false" />
+                                            <Button fx:id="searchButton" mnemonicParsing="false" onAction="#onSearchClicked" text="Search">
+                                                <graphic>
+                                                    <FontIcon iconLiteral="bi-search" iconSize="16"/>
+                                                </graphic>
+                                            </Button>
+                                            <Button fx:id="clearSearchButton" mnemonicParsing="false" onAction="#onClearSearchClicked" visible="false">
+                                                <graphic>
+                                                    <FontIcon iconLiteral="bi-x" iconSize="16"/>
+                                                </graphic>
+                                                <tooltip>
+                                                    <Tooltip text="Clear search"/>
+                                                </tooltip>
+                                            </Button>
                                         </HBox>
                                     </VBox>
                                 </top>
@@ -80,32 +92,64 @@
                       <Menu mnemonicParsing="false" text="File">
                           <items>
                               <!-- Existing: single-root rescan via path-entry modal -->
-                              <MenuItem mnemonicParsing="false" onAction="#onRescanMenuClicked" text="Rescan library..." />
+                              <MenuItem mnemonicParsing="false" onAction="#onRescanMenuClicked" text="Rescan library...">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-arrow-repeat" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
 
                               <!-- NEW: multi-root rescan via checkbox picker -->
-                              <MenuItem mnemonicParsing="false" onAction="#onRescanRootsMenuClicked" text="Rescan existing roots..." />
+                              <MenuItem mnemonicParsing="false" onAction="#onRescanRootsMenuClicked" text="Rescan existing roots...">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-arrow-clockwise" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
 
                               <!-- NEW: add new files / folders via copy or new-root -->
-                              <MenuItem mnemonicParsing="false" onAction="#onAddFilesMenuClicked" text="Add files / folders..." />
+                              <MenuItem mnemonicParsing="false" onAction="#onAddFilesMenuClicked" text="Add files / folders...">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-folder-plus" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
 
                               <SeparatorMenuItem />
-                              <MenuItem mnemonicParsing="false" onAction="#onFindDuplicates" text="Find duplicates" />
-                              <MenuItem mnemonicParsing="false" onAction="#onTriggerAiPipeline" text="Trigger AI pipeline" />
+                              <MenuItem mnemonicParsing="false" onAction="#onFindDuplicates" text="Find duplicates">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-files" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
+                              <MenuItem mnemonicParsing="false" onAction="#onTriggerAiPipeline" text="Trigger AI pipeline">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-cpu" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
                               <SeparatorMenuItem />
-                              <MenuItem mnemonicParsing="false" onAction="#onSettingsMenuClicked" text="Settings..." />
+                              <MenuItem mnemonicParsing="false" onAction="#onSettingsMenuClicked" text="Settings...">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-gear" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
                               <SeparatorMenuItem />
-                              <MenuItem mnemonicParsing="false" text="Close" />
+                              <MenuItem mnemonicParsing="false" text="Close">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-box-arrow-right" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
                           </items>
                       </Menu>
                       <Menu mnemonicParsing="false" text="Help">
                           <items>
-                              <MenuItem mnemonicParsing="false" text="About" />
+                              <MenuItem mnemonicParsing="false" text="About">
+                                  <graphic>
+                                      <FontIcon iconLiteral="bi-info-circle" iconSize="16"/>
+                                  </graphic>
+                              </MenuItem>
                           </items>
                       </Menu>
                   </menus>
               </MenuBar>
-                <Button fx:id="notificationsMenu" mnemonicParsing="false" visible="false" />
-                <Button fx:id="themePickerButton" mnemonicParsing="false" styleClass="theme-picker-button">
+                <Button fx:id="notificationsMenu" mnemonicParsing="false" visible="false"><tooltip><Tooltip text="Notifications"/></tooltip></Button>
+                <Button fx:id="themePickerButton" mnemonicParsing="false" styleClass="theme-picker-button"><tooltip><Tooltip text="Theme"/></tooltip>
                     <graphic>
                     <FontIcon iconLiteral="bi-palette"/>
                     </graphic>
@@ -119,10 +163,13 @@
                 <Insets bottom="6.0" left="10.0" right="10.0" top="6.0" />
             </padding>
             <Label fx:id="backgroundProcessTitleLabel" maxWidth="1.7976931348623157E308" text="Running: xxxxx" />
-            <Button fx:id="backgroundProcessCancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelBackgroundJob" text="❌" textFill="RED">
-                <font>
-                    <Font size="14.0" />
-                </font>
+            <Button fx:id="backgroundProcessCancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelBackgroundJob">
+                <graphic>
+                    <FontIcon styleClass="icon-danger" iconLiteral="bi-x-circle" iconSize="16"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Cancel background job"/>
+                </tooltip>
             </Button>
             <StackPane fx:id="backgroundProgressBarContainer">
                 <children>

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
@@ -30,15 +31,27 @@
 
     <!-- Select all / none shortcuts -->
     <HBox spacing="8.0" VBox.vgrow="ALWAYS">
-        <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onSelectAll" text="Select all" HBox.hgrow="ALWAYS" />
-        <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onSelectNone" text="Select none" HBox.hgrow="ALWAYS" />
+        <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onSelectAll" text="Select all" HBox.hgrow="ALWAYS">
+            <graphic>
+                <FontIcon iconLiteral="bi-check2-square" iconSize="16"/>
+            </graphic>
+        </Button>
+        <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onSelectNone" text="Select none" HBox.hgrow="ALWAYS">
+            <graphic>
+                <FontIcon iconLiteral="bi-square" iconSize="16"/>
+            </graphic>
+        </Button>
     </HBox>
 
     <Separator />
 
     <!-- OK / Cancel -->
     <HBox alignment="CENTER_RIGHT" spacing="8.0">
-        <Button defaultButton="true" mnemonicParsing="false" onAction="#onRescan" styleClass="bold-label" text="Rescan selected" />
+        <Button defaultButton="true" mnemonicParsing="false" onAction="#onRescan" styleClass="bold-label" text="Rescan selected">
+            <graphic>
+                <FontIcon iconLiteral="bi-arrow-repeat" iconSize="16"/>
+            </graphic>
+        </Button>
         <Button mnemonicParsing="false" onAction="#onCancel" text="Cancel" />
     </HBox>
 </VBox>
