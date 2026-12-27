@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
 import com.github.curiousoddman.curious_images.model.bundle.RescanBundle;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.event.ActionEvent;
@@ -22,7 +23,8 @@ import java.util.ResourceBundle;
 @Component
 @RequiredArgsConstructor
 public class ReScanLibraryController implements Initializable {
-    private final JobManager jobManager;
+    private final JobManager             jobManager;
+    private final MissingMediaRepository missingMediaRepository;
 
     @FXML
     public TextField path;
@@ -45,6 +47,7 @@ public class ReScanLibraryController implements Initializable {
 
     @FXML
     public void onRescan(ActionEvent actionEvent) {
+        missingMediaRepository.untrackByPath(path.getText());
         jobManager.submitImportJob(List.of(path.getText()));
         ((Stage) path.getScene()
                      .getWindow()).close();

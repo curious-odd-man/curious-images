@@ -1,5 +1,12 @@
 package com.github.curiousoddman.curious_images.util.async.jobs;
 
+import java.util.function.Consumer;
+import java.util.Set;
+import java.nio.file.Path;
+import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
+import com.github.curiousoddman.curious_images.domain.library.LocateFilesJob;
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.config.AiConfig;
 import com.github.curiousoddman.curious_images.domain.ai.AiPipelineJob;
 import com.github.curiousoddman.curious_images.domain.ai.AlbumGenerationJob;
@@ -73,6 +80,9 @@ public class JobFactory {
     private final VideoFrameSampler           videoFrameSampler;
     private final TimeProvider                timeProvider;
     private final MediaHashRepository         photoHashRepository;
+    private final MissingMediaService         missingMediaService;
+    private final LocateMissingService        locateMissingService;
+    private final MissingMediaRepository      missingMediaRepository;
     private final DuplicateJobRepository      duplicateJobRepository;
     private final DuplicateGroupRepository    duplicateGroupRepository;
     private final PixelHasher                 pixelHasher;
@@ -102,6 +112,12 @@ public class JobFactory {
     private final SceneGroupingService        sceneGroupingService;
     private final OnnxModelRegistry           onnxModelRegistry;
 
+    public LocateFilesJob createLocateFilesJob(Set<Long> mediaIds, Path directory,
+                                               Consumer<LocateMissingService.Outcome> onFinished,
+                                               Consumer<Throwable> onFailed) {
+        return new LocateFilesJob(locateMissingService, mediaIds, directory, onFinished, onFailed);
+    }
+
     public ImportJob createImportJob(List<String> paths) {
         return new ImportJob(
                 dsl,
@@ -114,7 +130,9 @@ public class JobFactory {
                 videoMetadataExtractor,
                 timeProvider,
                 paths,
-                statsSessionFactory
+                statsSessionFactory,
+                missingMediaService,
+                missingMediaRepository
         );
     }
 

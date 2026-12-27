@@ -1,5 +1,9 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
+import static com.sun.javafx.util.Utils.runOnFxThread;
+import java.util.function.Consumer;
+import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.UiElement;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
@@ -134,6 +138,27 @@ public class LibraryViewManager {
                 }
             }
         }
+    }
+
+    // Hidden views hear about these too, so that they are not stale when shown again
+    @EventListener
+    public void onMediaRemoved(MediaRemovedEvent event) {
+        forEachContentListener(listener -> listener.onMediaRemoved(event));
+    }
+
+    @EventListener
+    public void onMissingStateChanged(MissingStateChangedEvent event) {
+        forEachContentListener(LibraryContentListener::onMissingStateChanged);
+    }
+
+    private void forEachContentListener(Consumer<LibraryContentListener> action) {
+        runOnFxThread(() -> {
+            for (UiElement<?> element : uiElements) {
+                if (element.controller() instanceof LibraryContentListener listener) {
+                    action.accept(listener);
+                }
+            }
+        });
     }
 
     private void show(UiElement<?> uiElement) {

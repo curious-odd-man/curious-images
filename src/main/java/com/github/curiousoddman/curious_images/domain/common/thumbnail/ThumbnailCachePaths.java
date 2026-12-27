@@ -28,6 +28,12 @@ public class ThumbnailCachePaths {
         return cacheRoot.resolve(relativeToRoot);
     }
 
+    public boolean isInCache(Path file) {
+        return file.toAbsolutePath()
+                   .normalize()
+                   .startsWith(cacheRoot.normalize());
+    }
+
     private static Path expandHome(String configuredPath) {
         if (configuredPath.startsWith("~")) {
             return Path.of(System.getProperty("user.home"), configuredPath.substring(1))

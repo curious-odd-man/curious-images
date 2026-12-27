@@ -1,5 +1,9 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
+import javafx.scene.Node;
+import java.util.function.Consumer;
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.MediaRotationService;
 import com.github.curiousoddman.curious_images.domain.common.MetadataEditService;
 import com.github.curiousoddman.curious_images.domain.customalbum.CustomAlbumPhotoAdditionService;
@@ -42,6 +46,8 @@ import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.IMAGES;
 public class GridContextMenu {
 
     private final MediaRotationService            photoRotationService;
+    private final MissingMediaService             missingMediaService;
+    private final MediaActions                    mediaActions;
     private final MetadataEditService             metadataEditService;
     private final CustomAlbumRepository           customAlbumRepository;
     private final CustomAlbumPhotoAdditionService customAlbumPhotoAdditionService;
@@ -51,11 +57,17 @@ public class GridContextMenu {
     private final CustomAlbumPhotoRepository      customAlbumPhotoRepository;
     private final FaceRepository                  faceRepository;
 
-    public ContextMenu show(Media media, Parent parent, ContextMenuEvent e) {
+    public ContextMenu show(Media media, Parent parent, ContextMenuEvent e, ViewContext context, Runnable onRemoved) {
         if (media == null) {
             return null;
         }
         ContextMenu contextMenu = new ContextMenu();
+        if (missingMediaService.isMissing(media.getId())) {
+            contextMenu.getItems()
+                       .addAll(missingItems(parent, Set.of(media.getId()), onRemoved, ""));
+            contextMenu.show(parent, e.getScreenX(), e.getScreenY());
+            return contextMenu;
+        }
 
         FontIcon graphicArrowClockwise = new FontIcon(ARROW_CLOCKWISE);
         MenuItem rotateCw              = new MenuItem("Rotate 90°", graphicArrowClockwise);
@@ -95,7 +107,8 @@ public class GridContextMenu {
 
         contextMenu.getItems()
                    .addAll(rotateCw, rotateCcw, rotate180, setRotation, new SeparatorMenuItem(),
-                           setCaptureDate, new SeparatorMenuItem(), reveal, addToAlbum);
+                           setCaptureDate, new SeparatorMenuItem(), reveal, addToAlbum,
+                           new SeparatorMenuItem(), deleteItem(parent, Set.of(media.getId()), context, onRemoved, "Delete..."));
         contextMenu.show(parent, e.getScreenX(), e.getScreenY());
         return contextMenu;
     }
@@ -106,12 +119,22 @@ public class GridContextMenu {
      * rotation applies the same delta to every selected media (each normalized from its own current
      * value); absolute rotation and capture date apply the same target value to all of them.
      */
-    public ContextMenu showBulk(Set<Long> mediaIds, Parent parent, ContextMenuEvent e) {
-        if (mediaIds.isEmpty()) {
+    public ContextMenu showBulk(Set<Long> selection, Parent parent, ContextMenuEvent e, ViewContext context,
+                                Runnable onRemoved) {
+        if (selection.isEmpty()) {
             return null;
         }
+        // The grid's selection changes under us as items are removed
+        Set<Long>   mediaIds    = new LinkedHashSet<>(selection);
         ContextMenu contextMenu = new ContextMenu();
         int         count       = mediaIds.size();
+        Set<Long>   missing     = missingMediaService.missingAmong(mediaIds);
+        if (missing.size() == count) {
+            contextMenu.getItems()
+                       .addAll(missingItems(parent, missing, onRemoved, " (" + count + " selected)"));
+            contextMenu.show(parent, e.getScreenX(), e.getScreenY());
+            return contextMenu;
+        }
 
         MenuItem rotateCw = new MenuItem("Rotate 90° (" + count + " selected)", new FontIcon(ARROW_CLOCKWISE));
         rotateCw.setOnAction(ev -> Flow.begin()
@@ -155,6 +178,15 @@ public class GridContextMenu {
         addToAlbum.setOnAction(ev -> promptAndAddToAlbum(parent, mediaIds));
         contextMenu.getItems()
                    .add(addToAlbum);
+        contextMenu.getItems()
+                   .addAll(new SeparatorMenuItem(),
+                           deleteItem(parent, mediaIds, context, onRemoved, "Delete... (" + count + " selected)"));
+        if (!missing.isEmpty()) {
+            contextMenu.getItems()
+                       .add(new SeparatorMenuItem());
+            contextMenu.getItems()
+                       .addAll(missingItems(parent, missing, onRemoved, " (" + missing.size() + " missing)"));
+        }
 
         contextMenu.show(parent, e.getScreenX(), e.getScreenY());
         return contextMenu;
@@ -165,7 +197,20 @@ public class GridContextMenu {
      * grouping node (Timeline, a person list, ...), everything below it. Videos are passed along
      * too, so {@link CustomAlbumPhotoAdditionService} reports them as skipped.
      */
-    public void addTreeNodeToAlbum(Parent parent, TreeItem<LibraryTreeNode> item, boolean includeSubfolders) {
+    public void addTreeNodeToAlbum(Node owner, TreeItem<LibraryTreeNode> item, boolean includeSubfolders) {
+        forTreeNode(item, includeSubfolders, mediaIds -> {
+            if (mediaIds.isEmpty()) {
+                AlertHelper.showInfo(owner, "Add to Album", "There is nothing to add here.");
+            } else {
+                promptAndAddToAlbum(owner, mediaIds);
+            }
+        });
+    }
+
+    /**
+     * Collects the media of a tree node off the FX thread and hands the ids back on it.
+     */
+    public void forTreeNode(TreeItem<LibraryTreeNode> item, boolean includeSubfolders, Consumer<Set<Long>> action) {
         // Read the tree on the FX thread; only the DB lookups go to the background
         List<NodePayload> payloads = new ArrayList<>();
         collectPayloads(item, payloads);
@@ -175,14 +220,22 @@ public class GridContextMenu {
                 payloads.forEach(payload -> collectMediaIds(payload, includeSubfolders, mediaIds));
                 return mediaIds;
             })
-            .fx(mediaIds -> {
-                if (mediaIds.isEmpty()) {
-                    AlertHelper.showInfo(parent, "Add to Album", "There is nothing to add here.");
-                } else {
-                    promptAndAddToAlbum(parent, mediaIds);
-                }
-            })
+            .fx(action::accept)
             .run();
+    }
+
+    private MenuItem deleteItem(Parent parent, Set<Long> mediaIds, ViewContext context, Runnable onRemoved, String text) {
+        MenuItem item = new MenuItem(text, new FontIcon("bi-trash"));
+        item.setOnAction(ev -> mediaActions.delete(parent, mediaIds, context, onRemoved));
+        return item;
+    }
+
+    private List<MenuItem> missingItems(Parent parent, Set<Long> mediaIds, Runnable onRemoved, String suffix) {
+        MenuItem locate = new MenuItem("Locate files..." + suffix, new FontIcon("bi-search"));
+        locate.setOnAction(ev -> mediaActions.locate(parent, mediaIds, onRemoved));
+        MenuItem forget = new MenuItem("Delete from library" + suffix, new FontIcon("bi-trash"));
+        forget.setOnAction(ev -> mediaActions.deleteFromLibrary(parent, mediaIds, onRemoved));
+        return List.of(locate, forget);
     }
 
     private static void collectPayloads(TreeItem<LibraryTreeNode> item, List<NodePayload> target) {
@@ -232,7 +285,7 @@ public class GridContextMenu {
      * {@link AlbumPickerDialog} on the FX thread, then performs the actual add (existing album) or
      * create-and-add (new album) back off the FX thread.
      */
-    private void promptAndAddToAlbum(Parent parent, Set<Long> mediaIds) {
+    private void promptAndAddToAlbum(Node parent, Set<Long> mediaIds) {
         Flow.begin()
             .bg(() -> customAlbumRepository.findAll()
                                            .stream()

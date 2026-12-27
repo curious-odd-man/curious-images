@@ -1,5 +1,9 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
+import java.util.Set;
+import java.util.HashSet;
+import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.AlbumRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FolderRecord;
@@ -60,6 +64,14 @@ public class TreeManager {
     private final ImportJobStatsRepository importJobStatsRepository;
 
     private TreeView<LibraryTreeNode> libraryTreeView;
+    private boolean                   keepingView;
+
+    /**
+     * True while a rebuild re-selects the node whose view is already up to date.
+     */
+    public boolean isKeepingView() {
+        return keepingView;
+    }
 
     public void initialize(TreeView<LibraryTreeNode> libraryTreeView) {
         this.libraryTreeView = libraryTreeView;
@@ -229,6 +241,22 @@ public class TreeManager {
     @SneakyThrows
     @EventListener
     public void onLibraryDataUpdated(LibraryUpdatedEvent event) {
+        rebuild(true);
+    }
+
+    @EventListener
+    public void onMediaRemoved(MediaRemovedEvent event) {
+        if (event.getFrom() == null) {
+            rebuild(false); // counts changed and folders may be gone; the views update themselves
+        }
+    }
+
+    @EventListener
+    public void onMissingStateChanged(MissingStateChangedEvent event) {
+        runOnFxThread(() -> libraryTreeView.refresh());
+    }
+
+    private void rebuild(boolean reloadView) {
         log.info("Rebuilding library tree");
         Flow.begin()
             .bg(() -> new BuiltTreeSections(
@@ -276,9 +304,82 @@ public class TreeManager {
                 TreeItem<LibraryTreeNode> invisibleRoot = new TreeItem<>();
                 invisibleRoot.getChildren()
                              .setAll(foldersRoot, timelineRoot, albumsRoot, personsRoot, duplicatesRoot);
-                libraryTreeView.setRoot(invisibleRoot);
+                replaceRoot(invisibleRoot, reloadView);
             })
             .run();
+    }
+
+    /**
+     * Swaps in a freshly built tree, keeping what was expanded and selected. If the selected node
+     * no longer exists, its closest remaining ancestor is selected and shown.
+     */
+    private void replaceRoot(TreeItem<LibraryTreeNode> newRoot, boolean reloadView) {
+        TreeItem<LibraryTreeNode> oldRoot  = libraryTreeView.getRoot();
+        TreeItem<LibraryTreeNode> selected = libraryTreeView.getSelectionModel()
+                                                            .getSelectedItem();
+        List<String> selectedPath = new ArrayList<>();
+        for (TreeItem<LibraryTreeNode> item = selected; item != null && item.getValue() != null; item = item.getParent()) {
+            selectedPath.addFirst(key(item.getValue()));
+        }
+        Set<String> expanded = new HashSet<>();
+        if (oldRoot != null) {
+            collectExpanded(oldRoot, "", expanded);
+        }
+
+        keepingView = !reloadView;
+        try {
+            libraryTreeView.setRoot(newRoot);
+            if (oldRoot != null) {
+                restoreExpanded(newRoot, "", expanded);
+            }
+            TreeItem<LibraryTreeNode> target = newRoot;
+            int                       depth  = 0;
+            while (depth < selectedPath.size()) {
+                String wanted = selectedPath.get(depth);
+                Optional<TreeItem<LibraryTreeNode>> child = target.getChildren()
+                                                                  .stream()
+                                                                  .filter(c -> key(c.getValue()).equals(wanted))
+                                                                  .findFirst();
+                if (child.isEmpty()) {
+                    break;
+                }
+                target = child.get();
+                depth++;
+            }
+            keepingView = keepingView && depth == selectedPath.size();
+            if (depth > 0) {
+                libraryTreeView.getSelectionModel()
+                               .select(target);
+            }
+        } finally {
+            keepingView = false;
+        }
+    }
+
+    private static void collectExpanded(TreeItem<LibraryTreeNode> item, String path, Set<String> target) {
+        for (TreeItem<LibraryTreeNode> child : item.getChildren()) {
+            String childPath = path + "/" + key(child.getValue());
+            if (child.isExpanded()) {
+                target.add(childPath);
+            }
+            collectExpanded(child, childPath, target);
+        }
+    }
+
+    private static void restoreExpanded(TreeItem<LibraryTreeNode> item, String path, Set<String> expanded) {
+        for (TreeItem<LibraryTreeNode> child : item.getChildren()) {
+            String childPath = path + "/" + key(child.getValue());
+            child.setExpanded(expanded.contains(childPath));
+            restoreExpanded(child, childPath, expanded);
+        }
+    }
+
+    // Names carry counts, so the payload identifies a node where there is one
+    private static String key(LibraryTreeNode node) {
+        Object identity = node.payload() != null
+                ? node.payload()
+                : node.type() == LibraryTreeNode.NodeType.IMPORT_ROOT ? node.displayName() : "";
+        return node.type() + ":" + identity;
     }
 
     private record BuiltTreeSections(List<TreeItem<LibraryTreeNode>> folderItems,

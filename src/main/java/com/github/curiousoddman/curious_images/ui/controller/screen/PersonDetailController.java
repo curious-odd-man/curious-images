@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.PersonRecord;
 import com.github.curiousoddman.curious_images.domain.ai.PersonCorrectionService;
@@ -65,7 +68,7 @@ import static com.github.curiousoddman.curious_images.ui.controller.screen.FaceP
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class PersonDetailController implements Initializable, ThumbnailReadyEventListener {
+public class PersonDetailController implements Initializable, ThumbnailReadyEventListener, LibraryContentListener {
 
     private final PersonRepository          personRepository;
     private final FaceRepository            faceRepository;
@@ -150,6 +153,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
      * (kicks off background work internally).
      */
     public void loadPerson(long personId) {
+        gridController.setViewContext(new ViewContext.Person(personId));
         Flow.begin()
             .cancelledBy(gridController.beginLoad())
             .bg(() -> {
@@ -617,6 +621,24 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         }
         return a.getCaptureDate()
                 .compareTo(b.getCaptureDate());
+    }
+
+    @Override
+    public void onMediaRemoved(MediaRemovedEvent event) {
+        // The per-year lists back the tree on this page, so they forget removed items too
+        if (event.getFrom() == null || event.getFrom()
+                                            .equals(gridController.getViewContext())) {
+            mediaByYear.replaceAll((year, media) -> media.stream()
+                                                         .filter(m -> !event.getMediaIds()
+                                                                            .contains(m.getId()))
+                                                         .toList());
+        }
+        gridController.onMediaRemoved(event);
+    }
+
+    @Override
+    public void onMissingStateChanged() {
+        gridController.onMissingStateChanged();
     }
 
     @Override

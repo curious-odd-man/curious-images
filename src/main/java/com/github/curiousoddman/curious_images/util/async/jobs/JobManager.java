@@ -1,5 +1,9 @@
 package com.github.curiousoddman.curious_images.util.async.jobs;
 
+import java.util.function.Consumer;
+import java.util.Set;
+import java.nio.file.Path;
+import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
 import com.github.curiousoddman.curious_images.model.AddFilesRequest;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -207,6 +211,15 @@ public class JobManager {
 
     public Optional<JobDescriptor> submitImportJob(List<String> paths) {
         return submit(jobFactory.createImportJob(paths));
+    }
+
+    /**
+     * Empty if a search is already running or waiting: only one is kept at a time.
+     */
+    public Optional<JobDescriptor> submitLocateFilesJob(Set<Long> mediaIds, Path directory,
+                                                        Consumer<LocateMissingService.Outcome> onFinished,
+                                                        Consumer<Throwable> onFailed) {
+        return submit(jobFactory.createLocateFilesJob(mediaIds, directory, onFinished, onFailed));
     }
 
     public Optional<JobDescriptor> submitDuplicatesJob() {

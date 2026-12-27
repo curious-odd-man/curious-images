@@ -1,5 +1,7 @@
 package com.github.curiousoddman.curious_images.domain.imports;
 
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.MediaExtensions;
 import com.github.curiousoddman.curious_images.domain.imports.data.FileImportResult;
 import com.github.curiousoddman.curious_images.domain.imports.data.ImportJobType;
@@ -70,6 +72,8 @@ public class ImportJob extends BackgroundJob {
     private final TimeProvider                timeProvider;
     private final List<String>                rootPaths;
     private final StatsSessionFactory         statsSessionFactory;
+    private final MissingMediaService         missingMediaService;
+    private final MissingMediaRepository      missingMediaRepository;
 
     @Override
     public void runImpl() throws Exception {
@@ -82,12 +86,39 @@ public class ImportJob extends BackgroundJob {
                     break;
                 }
                 log.info("Multi-root scan: root {} of {}: {}", i + 1, rootPaths.size(), rootPaths.get(i));
-                runImportInternal(statsSession, rootPaths.get(i));
+                rescanRoot(statsSession, rootPaths.get(i));
             }
         }
         if (!interrupted.get()) {
             eventPublisher.publishEvent(new LibraryUpdatedEvent(this));
         }
+    }
+
+    /**
+     * Marks what has disappeared from a known root (and unmarks what came back), then imports.
+     * A root that cannot be reached counts as entirely missing. A root that only holds located
+     * files is checked but not imported from.
+     */
+    private void rescanRoot(StatsSession statsSession, String rootPathString) {
+        Optional<Long> knownRoot = importRootRepository.findAll()
+                                                       .stream()
+                                                       .filter(root -> root.getPath()
+                                                                           .equals(rootPathString))
+                                                       .map(root -> root.getId())
+                                                       .findFirst();
+        if (knownRoot.isPresent()) {
+            publishStarted("Checking known files…");
+            missingMediaService.checkRoot(knownRoot.get());
+            if (missingMediaRepository.isTracked(knownRoot.get())) {
+                publishEnded("Checked %s".formatted(rootPathString));
+                return;
+            }
+            if (!Files.isDirectory(Path.of(rootPathString))) {
+                publishEnded("Folder not found: %s".formatted(rootPathString));
+                return;
+            }
+        }
+        runImportInternal(statsSession, rootPathString);
     }
 
     // ── Internal scan (synchronous, called on the background thread) ──────────
@@ -97,6 +128,8 @@ public class ImportJob extends BackgroundJob {
         try {
             Path            rootPath      = Path.of(rootPathString);
             long            importRootId  = importRootRepository.findOrCreate(rootPathString, timeProvider.now());
+            // Importing a folder as a whole makes it an ordinary library folder
+            missingMediaRepository.untrack(importRootId);
             Map<Path, Long> folderIdCache = new HashMap<>();
 
             ScanResult scanResult = scan(rootPath);

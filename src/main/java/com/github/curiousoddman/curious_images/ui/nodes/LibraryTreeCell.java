@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.nodes;
 
+import javafx.scene.control.SeparatorMenuItem;
 import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
 import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
 import com.github.curiousoddman.curious_images.persistence.AlbumRepository;
@@ -24,14 +25,12 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import org.kordamp.ikonli.bootstrapicons.BootstrapIcons;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.function.BiConsumer;
 
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
@@ -70,15 +69,15 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     private final Button    addButton  = new Button();
     private final TextField editField  = new TextField();
 
-    private final BiConsumer<TreeItem<LibraryTreeNode>, Boolean> addToAlbum;
+    private final TreeActions                                   actions;
     private       ContextMenu                                   openMenu;
 
     private boolean editingInPlace = false;
 
     public LibraryTreeCell(CustomAlbumRepository customAlbumRepository, AlbumRepository albumRepository,
                            TimeProvider timeProvider, ApplicationEventPublisher eventPublisher,
-                           BiConsumer<TreeItem<LibraryTreeNode>, Boolean> addToAlbum) {
-        this.addToAlbum = addToAlbum;
+                           TreeActions actions) {
+        this.actions = actions;
         this.customAlbumRepository = customAlbumRepository;
         this.albumRepository = albumRepository;
         this.timeProvider = timeProvider;
@@ -123,7 +122,9 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
             }
 
             icon.setIconCode(node.icon());
-            label.setText(node.toString());
+            boolean missing = getTreeItem() != null && actions.isMissing(getTreeItem());
+            label.setText(missing ? node + " (missing)" : node.toString());
+            graphicBox.setOpacity(missing ? 0.5 : 1.0);
 
             graphicBox.getChildren()
                       .setAll(icon, label);
@@ -143,17 +144,36 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         if (item == null || getItem() == null || !hasMedia(item)) {
             return;
         }
-        ContextMenu menu = new ContextMenu();
-        if (getItem().payload() instanceof NodePayload.FolderPayload) {
+        ContextMenu menu    = new ContextMenu();
+        NodePayload payload = getItem().payload();
+        if (actions.isMissing(item)) {
             menu.getItems()
-                .add(menuItem("Add folder to Album...", item, false));
-            if (!item.isLeaf()) {
-                menu.getItems()
-                    .add(menuItem("Add folder and subfolders to Album...", item, true));
-            }
+                .addAll(menuItem("Locate files...", "bi-search", () -> actions.locate(item)),
+                        menuItem("Delete from library", "bi-trash", () -> actions.delete(item)));
         } else {
-            menu.getItems()
-                .add(menuItem("Add to Album...", item, true));
+            if (payload instanceof NodePayload.FolderPayload) {
+                menu.getItems()
+                    .add(menuItem("Add folder to Album...", "bi-images", () -> actions.addToAlbum(item, false)));
+                if (!item.isLeaf()) {
+                    menu.getItems()
+                        .add(menuItem("Add folder and subfolders to Album...", "bi-images",
+                                () -> actions.addToAlbum(item, true)));
+                }
+            } else {
+                menu.getItems()
+                    .add(menuItem("Add to Album...", "bi-images", () -> actions.addToAlbum(item, true)));
+            }
+            if (payload instanceof NodePayload.FolderPayload
+                    || payload instanceof NodePayload.TimelinePayload
+                    || payload instanceof NodePayload.UndatedPayload) {
+                menu.getItems()
+                    .addAll(new SeparatorMenuItem(),
+                            menuItem("Delete...", "bi-trash", () -> actions.delete(item)));
+            } else if (payload instanceof NodePayload.CustomAlbumPayload) {
+                menu.getItems()
+                    .addAll(new SeparatorMenuItem(),
+                            menuItem("Delete album...", "bi-trash", () -> actions.delete(item)));
+            }
         }
         if (openMenu != null) {
             openMenu.hide();
@@ -163,9 +183,9 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         event.consume();
     }
 
-    private MenuItem menuItem(String text, TreeItem<LibraryTreeNode> item, boolean includeSubfolders) {
-        MenuItem menuItem = new MenuItem(text, new FontIcon(BootstrapIcons.IMAGES));
-        menuItem.setOnAction(e -> addToAlbum.accept(item, includeSubfolders));
+    private static MenuItem menuItem(String text, String icon, Runnable action) {
+        MenuItem menuItem = new MenuItem(text, new FontIcon(icon));
+        menuItem.setOnAction(e -> action.run());
         return menuItem;
     }
 

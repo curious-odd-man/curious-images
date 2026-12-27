@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.model.bundle;
 
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.Media;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.ListResourceBundle;
 public class SlideshowBundle extends ListResourceBundle {
     private final List<Media> mediaRecords;
     private final int         startIndex;
+    private final ViewContext viewContext;
 
     @Override
     protected Object[][] getContents() {

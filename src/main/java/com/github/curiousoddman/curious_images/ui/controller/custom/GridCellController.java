@@ -1,5 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.custom;
 
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PersonDetails;
@@ -56,7 +58,14 @@ import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.si
 public class GridCellController implements Initializable {
     private final Tooltip iconsTooltip = new Tooltip();
 
-    private final GridContextMenu gridContextMenu;
+    private final GridContextMenu     gridContextMenu;
+    private final MissingMediaService missingMediaService;
+    @FXML
+    private Label missingBadge;
+    @Setter
+    private Supplier<ViewContext> viewContextSupplier;
+    @Setter
+    private Runnable afterRemoval;
 
     @FXML
     public  BorderPane cellRoot;
@@ -130,9 +139,9 @@ public class GridCellController implements Initializable {
         cellRoot.setOnContextMenuRequested(e -> {
             Set<Long> selection = selectedMediaIdsSupplier != null ? selectedMediaIdsSupplier.get() : Set.of();
             if (selection.size() > 1 && gridCellData != null && selection.contains(gridCellData.mediaId())) {
-                gridContextMenu.showBulk(selection, cellRoot, e);
-            } else {
-                gridContextMenu.show(gridCellData.media(), cellRoot, e);
+                gridContextMenu.showBulk(selection, cellRoot, e, context(), afterRemoval);
+            } else if (gridCellData != null) {
+                gridContextMenu.show(gridCellData.media(), cellRoot, e, context(), afterRemoval);
             }
         });
         if (resources instanceof GridCellResources cellResources) {
@@ -162,10 +171,20 @@ public class GridCellController implements Initializable {
                       .bind(size);
     }
 
+    private ViewContext context() {
+        return viewContextSupplier == null ? null : viewContextSupplier.get();
+    }
+
+    public void refreshMissing() {
+        boolean missing = gridCellData != null && missingMediaService.isMissing(gridCellData.mediaId());
+        fxManage(missing, missingBadge);
+    }
+
     public void showPlaceholder(GridCellData data) {
         log.debug("Placeholder.... {}", data.mediaId());
         stopHoverPreview();
         this.gridCellData = data;
+        refreshMissing();
         fxManage(cellRoot, placeholderRect, placeholderLabel);
         fxUnmanage(imageView, iconsHbox, videoPlayOverlay);
         cellTooltip.setText(data.tooltipText());
@@ -177,7 +196,7 @@ public class GridCellController implements Initializable {
         log.debug("Disappear {}", gridCellData == null ? null : gridCellData.mediaId());
         stopHoverPreview();
         this.gridCellData = null;
-        fxUnmanage(cellRoot, iconsHbox, videoPlayOverlay);
+        fxUnmanage(cellRoot, iconsHbox, videoPlayOverlay, missingBadge);
         imageView.setImage(null);
         setSelected(false);
     }
@@ -200,6 +219,7 @@ public class GridCellController implements Initializable {
         }
 
         fxManage(imageView, iconsHbox);
+        refreshMissing();
         // Grid cell gets a small play-icon overlay to distinguish video tiles (implementation
         // plan §3); hover-preview playback (§4) temporarily swaps this out for hoverMediaView —
         // see onCellHoverStart/stopHoverPreview.

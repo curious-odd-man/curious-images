@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.Media;
@@ -43,6 +44,11 @@ public class UiUtils {
     }
 
     public static void openSlideshow(List<Media> photos, int startIndex, Scene parentScene, FxmlLoader fxmlLoader) {
+        openSlideshow(photos, startIndex, null, parentScene, fxmlLoader);
+    }
+
+    public static void openSlideshow(List<Media> photos, int startIndex, ViewContext context, Scene parentScene,
+                                     FxmlLoader fxmlLoader) {
         try {
             Stage stage = new Stage();
             stage.setTitle("Slideshow");
@@ -52,7 +58,7 @@ public class UiUtils {
 
             LoadedFxml<SlideshowController> loaded     = fxmlLoader.load(FxmlView.SLIDESHOW, null);
             SlideshowController             controller = loaded.controller();
-            controller.initSlideshow(new SlideshowBundle(photos, startIndex));
+            controller.initSlideshow(new SlideshowBundle(photos, startIndex, context));
 
             Scene scene = new Scene(loaded.parent());
             ThemeManager.register(scene);

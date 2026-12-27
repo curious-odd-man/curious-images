@@ -1,5 +1,11 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyEvent;
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
+import com.github.curiousoddman.curious_images.ui.nodes.TreeActions;
+import com.github.curiousoddman.curious_images.ui.util.LibraryTreeActions;
 import com.github.curiousoddman.curious_images.domain.ai.ModelDownloadJob;
 import com.github.curiousoddman.curious_images.domain.ai.ModelPaths;
 import com.github.curiousoddman.curious_images.domain.search.SearchAutocompleteManager;
@@ -31,7 +37,6 @@ import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode.NodeType
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.AlbumPayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.FolderPayload;
-import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.PersonPayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.TimelinePayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.UndatedPayload;
@@ -107,7 +112,8 @@ public class LibraryController implements Initializable {
     private final LibraryViewManager        libraryViewManager;
     private final NotificationsService      notificationsService;
     private final SearchAutocompleteManager searchAutocompleteManager;
-    private final GridContextMenu           gridContextMenu;
+    private final LibraryTreeActions        libraryTreeActions;
+    private final MissingMediaService       missingMediaService;
 
     // ── FXML nodes ────────────────────────────────────────────────────────────
 
@@ -169,8 +175,17 @@ public class LibraryController implements Initializable {
     @SneakyThrows
     public void initialize(URL location, ResourceBundle resources) {
         notificationsService.initialize(notificationsMenu);
+        TreeActions treeActions = libraryTreeActions.forTree(libraryTreeView);
         libraryTreeView.setCellFactory(tv -> new LibraryTreeCell(customAlbumRepository, albumRepository, timeProvider, eventPublisher,
-                (item, includeSubfolders) -> gridContextMenu.addTreeNodeToAlbum(libraryTreeView, item, includeSubfolders)));
+                treeActions));
+        libraryTreeView.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            TreeItem<LibraryTreeNode> selected = libraryTreeView.getSelectionModel()
+                                                                .getSelectedItem();
+            if (e.getCode() == KeyCode.DELETE && selected != null && !(e.getTarget() instanceof TextInputControl)) {
+                treeActions.delete(selected);
+                e.consume();
+            }
+        });
         libraryTreeView.getSelectionModel()
                        .selectedItemProperty()
                        .addListener((obs, oldItem, newItem) -> onTreeSelectionChanged(newItem));
@@ -281,6 +296,10 @@ public class LibraryController implements Initializable {
 
     // ── Tree selection ────────────────────────────────────────────────────────
     private void onTreeSelectionChanged(TreeItem<LibraryTreeNode> selectedItem) {
+        if (treeManager.isKeepingView()) {
+            return; // the tree is being rebuilt around an up-to-date view
+        }
+        gridController.setViewContext(null);
         if (selectedItem == null || selectedItem.getValue() == null) {
             libraryViewManager.showPhotoGrid();
             photoGridManager.clear();
@@ -316,6 +335,9 @@ public class LibraryController implements Initializable {
             case FolderPayload fp -> {
                 libraryViewManager.showPhotoGrid();
                 photoGridManager.loadPhotosForFolder(fp.folderId());
+                Flow.begin()
+                    .bg(() -> missingMediaService.checkFolderIfGone(fp.folderId()))
+                    .run();
             }
             case TimelinePayload tp -> {
                 libraryViewManager.showPhotoGrid();
@@ -327,6 +349,7 @@ public class LibraryController implements Initializable {
             }
             case AlbumPayload ap -> {
                 libraryViewManager.showPhotoGrid();
+                gridController.setViewContext(new ViewContext.AiAlbum(ap.albumId()));
                 photoGridManager.loadPhotosForAlbum(ap.albumId());
             }
             case PersonPayload pp ->
@@ -345,6 +368,7 @@ public class LibraryController implements Initializable {
             return;
         }
         clearSearchButton.setVisible(true);
+        gridController.setViewContext(null);
         libraryViewManager.showPhotoGrid();
         libraryTreeView.getSelectionModel()
                        .clearSelection();

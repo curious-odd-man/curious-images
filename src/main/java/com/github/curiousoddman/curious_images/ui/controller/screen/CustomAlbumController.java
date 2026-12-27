@@ -1,5 +1,11 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.KeyCode;
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumRecord;
 import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry;
@@ -24,9 +30,6 @@ import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
-import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
-import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
-import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -47,7 +50,6 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -85,7 +87,7 @@ import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxUnmanage
 @Component
 @Lazy
 @RequiredArgsConstructor
-public class CustomAlbumController implements Initializable, ThumbnailReadyEventListener {
+public class CustomAlbumController implements Initializable, ThumbnailReadyEventListener, LibraryContentListener {
 
     private static final PhotoRefinementState[] ALL_STATES = PhotoRefinementState.values();
     private static final double                 TILE_SIZE  = 140.0;
@@ -97,7 +99,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
     private final ShortcutRegistry           shortcutRegistry;
     private final ThumbnailUtils             thumbnailUtils;
-    private final ApplicationEventPublisher  eventPublisher;
+    private final MediaActions               mediaActions;
 
     @FXML
     public Label        albumNameLabel;
@@ -109,8 +111,6 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     public ToggleButton undecidedToggle;
     @FXML
     public ToggleButton acceptedToggle;
-    @FXML
-    public Button       deleteAlbumButton;
     @FXML
     public BorderPane   refinedGridBorderPane;
     @FXML
@@ -162,6 +162,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
     public void loadAlbum(long albumId) {
         currentAlbumId = albumId;
+        gridController.setViewContext(new ViewContext.CustomAlbum(albumId));
         pendingScroll = 0;
         unrefinedSectionsBox.getChildren()
                             .clear();
@@ -251,24 +252,6 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     }
 
     @FXML
-    public void onDeleteAlbum() {
-        long albumId = currentAlbumId;
-        if (!AlertHelper.confirm(deleteAlbumButton, "Delete album",
-                "Delete album \"" + albumNameLabel.getText() + "\"?",
-                "The album and its Yes/No marks will be removed. This cannot be undone. "
-                        + "Your photos stay in the library.")) {
-            return;
-        }
-        Flow.begin()
-            .bg(() -> {
-                customAlbumRepository.delete(albumId);
-                eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
-                        new TreeViewUpdatePayload.CustomAlbumDelete(albumId)));
-            })
-            .run();
-    }
-
-    @FXML
     public void onOpenTriage() {
         LoadedFxml<TriageController> loaded     = fxmlLoader.load(FxmlView.TRIAGE, null);
         TriageController             controller = loaded.controller();
@@ -290,6 +273,31 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         // Triage may have changed states/Yes-count while this album's panel sat behind the modal
         // — refresh rather than assume nothing changed.
         refreshRowsAndRerenderAsync();
+    }
+
+    @Override
+    public void onMediaRemoved(MediaRemovedEvent event) {
+        if (event.getFrom() != null && !event.getFrom()
+                                             .equals(gridController.getViewContext())) {
+            return;
+        }
+        if (!currentPhotoRows.removeIf(row -> event.getMediaIds()
+                                                   .contains(row.getPhotoId()))) {
+            return;
+        }
+        applyLockState();
+        if (acceptedToggle.isSelected()) {
+            renderRefined();
+        } else {
+            renderUnrefined();
+        }
+    }
+
+    @Override
+    public void onMissingStateChanged() {
+        gridController.onMissingStateChanged();
+        unrefinedTileCells.values()
+                          .forEach(GridCellController::refreshMissing);
     }
 
     private void switchToRefined() {
@@ -479,6 +487,8 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         LoadedFxml<GridCellController> loaded         = fxmlLoader.load(FxmlView.PHOTO_CELL, gridCellResources);
         GridCellController             cellController = loaded.controller();
         cellController.bindThumbnailSize(new javafx.beans.property.SimpleDoubleProperty(TILE_SIZE));
+        cellController.setSelectedMediaIdsSupplier(() -> selectedPhotoIds);
+        cellController.setViewContextSupplier(gridController::getViewContext);
         cellController.showPlaceholder(data);
         cellController.showImage(data);
         Parent cellNode = loaded.parent();
@@ -503,9 +513,17 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         tile.setFocusTraversable(true);
         tile.setOnMouseClicked(e -> {
             tile.requestFocus(); // without focus the number shortcuts never reach the tile
-            toggleTileSelection(photoId);
+            if (e.getButton() == MouseButton.PRIMARY) { // right-click opens the menu, keeping the selection
+                toggleTileSelection(photoId);
+            }
         });
         tile.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.DELETE) {
+                Set<Long> targets = selectedPhotoIds.isEmpty() ? Set.of(photoId) : selectedPhotoIds;
+                mediaActions.delete(tile, targets, gridController.getViewContext(), null);
+                e.consume();
+                return;
+            }
             PhotoRefinementState mapped = stateForShortcutEvent(e);
             if (mapped != null) {
                 onTileStateChanged(photoId, mapped);

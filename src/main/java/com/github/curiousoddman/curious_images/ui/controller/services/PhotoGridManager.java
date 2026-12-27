@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
+import java.util.HashMap;
+import java.io.File;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaTagRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.TagEmbeddingRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
@@ -44,6 +47,7 @@ public class PhotoGridManager {
     private final DuplicateGroupRepository duplicateGroupRepository;
     private final ThumbnailRepository      thumbnailRepository;
     private final JobManager               jobManager;
+    private final MissingMediaService      missingMediaService;
 
     private final Set<Long>     pendingThumbnailGenIds = new HashSet<>();
     private final DelayedAction thumbnailGenDebounce   = new DelayedAction(THUMBNAIL_GEN_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
@@ -119,6 +123,12 @@ public class PhotoGridManager {
         Map<Long, Integer>                                 duplicates = duplicateGroupRepository.countDuplicatesForPhotos(ids);
         Map<Long, ThumbnailRecord>                         thumbs     = thumbnailRepository.findByPhotoIds(ids);
 
+        // Looking at files is when we learn whether they are still there
+        Map<Long, Boolean> present = new HashMap<>();
+        photos.forEach(media -> present.put(media.getId(), media.getAbsolutePath() != null
+                && new File(media.getAbsolutePath()).isFile()));
+        missingMediaService.report(present);
+
         List<Long> missing = new ArrayList<>();
         List<GridCellData> cellData = photos
                 .stream()
@@ -127,7 +137,7 @@ public class PhotoGridManager {
                     String          thumbPath  = null;
                     if (thumbnail != null && hasCachedFile(thumbnail)) {
                         thumbPath = thumbnail.getCachePath();
-                    } else {
+                    } else if (present.getOrDefault(media.getId(), false)) {
                         missing.add(media.getId());
                     }
                     return new GridCellData(

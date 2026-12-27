@@ -1,5 +1,12 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import java.util.Set;
+import java.util.Map;
+import java.util.ArrayList;
+import com.github.curiousoddman.curious_images.util.async.Flow;
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.MediaRotationService;
@@ -60,6 +67,8 @@ public class SlideshowController implements Initializable {
     // ── Dependencies ────────────────────────────────────────────────────────
     private final ThumbnailRepository thumbnailRepository;
     private final GridContextMenu     gridContextMenu;
+    private final MediaActions        mediaActions;
+    private final MissingMediaService missingMediaService;
     @FXML
     public        StackPane           imagesPane;
 
@@ -89,6 +98,7 @@ public class SlideshowController implements Initializable {
     // ── Slideshow state ─────────────────────────────────────────────────────
     private List<Media> slideshowMedia;
     private int         currentIndex;
+    private ViewContext viewContext;
 
     // ── Zoom / pan state ────────────────────────────────────────────────────
     private static final double ZOOM_MIN  = 0.5;
@@ -145,7 +155,8 @@ public class SlideshowController implements Initializable {
      * Must be called on the FX thread after {@link #initialize} has run.
      */
     public void initSlideshow(SlideshowBundle bundle) {
-        this.slideshowMedia = bundle.getMediaRecords();
+        this.slideshowMedia = new ArrayList<>(bundle.getMediaRecords());
+        this.viewContext = bundle.getViewContext();
         this.currentIndex = bundle.getStartIndex();
         showPhoto(currentIndex);
         rootPane.requestFocus();
@@ -187,9 +198,13 @@ public class SlideshowController implements Initializable {
 
         // 2. Try to load full-res original in background
         String absolutePath = media.getAbsolutePath();
-        File sourceFile = absolutePath != null ? new File(absolutePath) : null;
+        File    sourceFile = absolutePath != null ? new File(absolutePath) : null;
+        boolean present    = sourceFile != null && sourceFile.isFile();
+        Flow.begin()
+            .bg(() -> missingMediaService.report(Map.of(media.getId(), present)))
+            .run();
 
-        if (sourceFile != null && sourceFile.isFile()) {
+        if (present) {
 
             // Background-loading: JavaFX decodes off the FX thread
             Image fullImage = new Image(sourceFile.toURI()
@@ -218,9 +233,23 @@ public class SlideshowController implements Initializable {
                      });
         } else {
             // File missing from disk — keep thumbnail, show warning badge
-            fileNotFoundPathLabel.setText(absolutePath != null ? absolutePath : "(path unknown)");
+            fileNotFoundPathLabel.setText("File not found on disk\n"
+                    + (absolutePath != null ? absolutePath : "(path unknown)"));
             fileNotFoundPathLabel.setVisible(true);
         }
+    }
+
+    /**
+     * Takes a removed item out of the show and moves on to its neighbour.
+     */
+    private void drop(Media media) {
+        slideshowMedia.remove(media);
+        if (slideshowMedia.isEmpty()) {
+            closeSlideshow();
+            return;
+        }
+        showPhoto(currentIndex);
+        rootPane.requestFocus();
     }
 
     private void crossFadeToFull() {
@@ -392,6 +421,10 @@ public class SlideshowController implements Initializable {
                             } else if (e.getCode() == KeyCode.RIGHT || e.getCode() == KeyCode.KP_RIGHT) {
                                 navigate(1);
                                 e.consume();
+                            } else if (e.getCode() == KeyCode.DELETE && !slideshowMedia.isEmpty()) {
+                                Media media = slideshowMedia.get(currentIndex);
+                                mediaActions.delete(rootPane, Set.of(media.getId()), viewContext, () -> drop(media));
+                                e.consume();
                             } else if (e.getCode() == KeyCode.ESCAPE) {
                                 closeSlideshow();
                                 e.consume();
@@ -434,7 +467,7 @@ public class SlideshowController implements Initializable {
                 return;
             }
             Media media = slideshowMedia.get(currentIndex);
-            gridContextMenu.show(media, rootPane, e);
+            gridContextMenu.show(media, rootPane, e, viewContext, () -> drop(media));
         });
     }
 

@@ -1,5 +1,16 @@
 package com.github.curiousoddman.curious_images.ui.controller.custom;
 
+import lombok.Getter;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.control.skin.VirtualFlow;
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import com.github.curiousoddman.curious_images.model.ViewContext;
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
@@ -45,7 +56,7 @@ import java.util.concurrent.TimeUnit;
 @Component
 @Scope("prototype")
 @RequiredArgsConstructor
-public class GridController implements Initializable, PhotoGridCallbacks, ThumbnailReadyEventListener {
+public class GridController implements Initializable, PhotoGridCallbacks, ThumbnailReadyEventListener, LibraryContentListener {
     public static final int MAX_THUMBNAIL_DECODE_SIZE = 320;
 
     private static final double CELL_HPADDING         = 12.0; // photo_cell.fxml left+right padding
@@ -59,6 +70,14 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     private final FxmlLoader     fxmlLoader;
     private final ThumbnailUtils thumbnailUtils;
+    private final MediaActions   mediaActions;
+    private final MissingMediaService missingMediaService;
+
+    /**
+     * The album or person whose photos this grid shows, {@code null} otherwise.
+     */
+    @Getter
+    private ViewContext viewContext;
 
     @FXML
     public ListView<PhotoGridRow> listView;
@@ -84,6 +103,13 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         listView.setFocusTraversable(false);
         new RubberBandSelection(listView, selectionFrame, this::visibleTiles,
                 () -> selectedMediaIds, this::replaceSelection);
+        listView.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> listView.requestFocus());
+        listView.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.DELETE && !selectedMediaIds.isEmpty()) {
+                mediaActions.delete(listView, selectedMediaIds, viewContext, null);
+                e.consume();
+            }
+        });
 
         listView.widthProperty()
                 .addListener((obs, oldValue, newValue) ->
@@ -91,6 +117,39 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         thumbnailSizeSlider.valueProperty()
                            .addListener((obs, oldValue, newValue) ->
                                    gridMetricsDebounce.reSchedule(() -> recomputeGridMetrics(false)));
+    }
+
+    public void setViewContext(ViewContext viewContext) {
+        this.viewContext = viewContext;
+    }
+
+    @Override
+    public void onMediaRemoved(MediaRemovedEvent event) {
+        if (event.getFrom() != null && !event.getFrom()
+                                             .equals(viewContext)) {
+            return;
+        }
+        List<GridCellData> kept = photoGridModel.cells()
+                                                .stream()
+                                                .filter(cell -> !event.getMediaIds()
+                                                                      .contains(cell.mediaId()))
+                                                .toList();
+        if (kept.size() == photoGridModel.size()) {
+            return;
+        }
+        VirtualFlow<?> flow  = (VirtualFlow<?>) listView.lookup(".virtual-flow");
+        int            first = flow == null || flow.getFirstVisibleCell() == null
+                ? 0
+                : flow.getFirstVisibleCell()
+                      .getIndex();
+        populatePhotoGrid(kept);
+        listView.scrollTo(first);
+    }
+
+    @Override
+    public void onMissingStateChanged() {
+        visiblePhotoCells.values()
+                         .forEach(GridCellController::refreshMissing);
     }
 
     public void clear() {
@@ -174,8 +233,14 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
             return;
         }
         File file = new File(absolutePath);
-        if (!file.isFile()) {
+        boolean present = file.isFile();
+        Flow.begin()
+            .bg(() -> missingMediaService.report(Map.of(video.getId(), present)))
+            .run();
+        if (!present) {
             log.warn("Cannot open video {} — file missing on disk: {}", video.getId(), absolutePath);
+            AlertHelper.showWarning(listView, "File not found",
+                    "This file is no longer on disk:\n" + absolutePath);
             return;
         }
         Flow.begin()
@@ -210,6 +275,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
                 for (GridCellController cell : row.getCellControllers()) {
                     cell.setOnSelectionClick(this::handleSelectionClick);
                     cell.setSelectedMediaIdsSupplier(() -> selectedMediaIds);
+                    cell.setViewContextSupplier(() -> viewContext);
                     GridCellData shown = cell.getGridCellData();
                     if (shown != null) {
                         cell.setSelected(selectedMediaIds.contains(shown.mediaId()));
@@ -332,6 +398,6 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     }
 
     private void openSlideshow(List<Media> photos, int startIndex) {
-        UiUtils.openSlideshow(photos, startIndex, listView.getScene(), fxmlLoader);
+        UiUtils.openSlideshow(photos, startIndex, viewContext, listView.getScene(), fxmlLoader);
     }
 }
