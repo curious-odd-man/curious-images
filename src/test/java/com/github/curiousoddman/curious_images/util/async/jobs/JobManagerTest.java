@@ -215,9 +215,9 @@ class JobManagerTest {
         manager.submit(running);
         waitUntilCurrentJobPresent();
 
-        OtherBlockingJob queued           = new OtherBlockingJob("queued");
-        JobDescriptor    queuedDescriptor = manager.submit(queued)
-                                                   .orElseThrow();
+        OtherBlockingJob queued = new OtherBlockingJob("queued");
+        JobDescriptor queuedDescriptor = manager.submit(queued)
+                                                .orElseThrow();
 
         manager.cancel(queuedDescriptor.getId());
 
@@ -309,8 +309,8 @@ class JobManagerTest {
 
         AtomicInteger    queuedExecutions = new AtomicInteger();
         OtherBlockingJob queued           = new OtherBlockingJob("queued", queuedExecutions);
-        JobDescriptor    queuedDescriptor = manager.submit(queued)
-                                                   .orElseThrow();
+        JobDescriptor queuedDescriptor = manager.submit(queued)
+                                                .orElseThrow();
 
         // cancel it while still queued, before the worker ever picks it up
         manager.cancel(queuedDescriptor.getId());
@@ -399,7 +399,7 @@ class JobManagerTest {
         }
 
         BlockingJob(String name, AtomicInteger executions) {
-            super(null, null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null, null, null, null);
             this.name = name;
             this.executions = executions;
         }
