@@ -5,14 +5,6 @@ did not click through the running app, so please confirm visual points on your m
 
 ## Fix first: can lose files or breaks
 
-### U1. Duplicates deletes without asking
-
-"Delete All", "Delete Marked" and the folder-duplicate equivalents act immediately. "Delete All" removes every copy,
-including the last one. On drives without a recycle bin (many network and USB drives) this can be permanent. The normal
-Delete action does ask, so the app is inconsistent.
-
-**Suggestion:** use the same confirmation (count, size, folder), with a stronger warning when no copy will remain.
-
 ### U2. Duplicates screen can get out of step after an action
 
 In `DuplicatesController` (lines 128 to 147, 352 to 382):
@@ -32,7 +24,7 @@ index entries (`MediaRecordRemover`). Use it in both places.
 
 It opens with `D:\Programming\sample-data` (`LibraryController.onRescanMenuClicked`).
 
-**Suggestion:** start empty or with the last used folder, or remove this item (see U6).
+**Suggestion:** with the last used folder.
 
 ### U5. Cancelling the folder chooser raises an error
 
@@ -45,17 +37,17 @@ button until the path is a real folder.
 
 - "Rescan library...", "Rescan existing roots..." and "Add files / folders..." overlap. Suggest **Add folders...** and *
   *Rescan...** only.
-- **File > Close** and **Help > About** do nothing.
+- **File > Close** and **Help > About** do nothing. - remove those
 
 ### U7. Little feedback while working
 
 - The grid shows no loading indicator, so a slow folder or search looks like nothing happened, with the old content
   still visible.
+> show single loading indicator on the grid area
 - A search with no results only changes the counter to "0 medias". Show "No results for ..." in the grid area, and fix "
   medias" to "items".
-- A failed search puts the raw exception message in the counter label.
+> good, but also use ikonli icon
 - Many background tasks only write failures to the log. Show a short message when a user action fails.
-- While thumbnails wait behind another job (performance P1), say so on the tiles or in the status bar.
 
 ### U8. Dark theme contrast
 
@@ -80,17 +72,3 @@ expected in a photo app. Also give every dialog Esc to cancel and Enter to confi
 
 - Manual face assignments are lost when a located file is merged with an existing entry. Either keep them or say so in
   the confirmation.
-- There is no "Delete..." on a whole AI album or person node. Add it, or leave it out on purpose.
-
-## Suggested order
-
-1. U1, U2, U3 (file safety).
-2. U4, U5, U6 (quick fixes).
-3. U7, U8.
-4. U9, U10, U11.
-
-## Questions that would change the priorities
-
-1. How many photos and videos do you have, and on what kind of drive (SSD, hard disk, network, USB)?
-2. What feels slow or annoying to you today?
-3. Should "Delete All" in Duplicates be allowed to remove the last copy at all?
