@@ -377,10 +377,7 @@ public class LibraryController implements Initializable {
             .bg(() -> {
                 try {
                     List<Long> photoIds = searchService.search(query, SEARCH_TOP_K);
-                    return photoIds.stream()
-                                   .map(mediaRepository::findMediaById)
-                                   .filter(Objects::nonNull)
-                                   .toList();
+                    return mediaRepository.findMediaInOrder(photoIds);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }

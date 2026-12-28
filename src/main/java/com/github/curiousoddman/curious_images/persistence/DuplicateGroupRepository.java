@@ -1,5 +1,7 @@
 package com.github.curiousoddman.curious_images.persistence;
 
+import java.util.stream.Collectors;
+import java.util.function.Function;
 import com.github.curiousoddman.curious_images.dbobj.tables.DuplicateGroupMember;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.DuplicateGroupMemberRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
@@ -98,6 +100,10 @@ public class DuplicateGroupRepository {
                                  .orderBy(DUPLICATE_GROUP.ID, MEDIA.FILENAME)
                                  .fetch();
 
+        Map<Long, Media> mediaById = mediaRepository.findMediaByIdIn(rows.getValues(MEDIA.ID))
+                                                    .stream()
+                                                    .collect(Collectors.toMap(Media::getId, Function.identity()));
+
         Map<Long, GroupAccumulator> byGroupId = new LinkedHashMap<>();
         for (Record r : rows) {
             long groupId = r.get(DUPLICATE_GROUP.ID);
@@ -105,7 +111,7 @@ public class DuplicateGroupRepository {
                     id, r.get(DUPLICATE_GROUP.EXTENSION), r.get(DUPLICATE_GROUP.CONTENT_HASH)));
             Long            mediaId   = r.get(MEDIA.ID);
             ThumbnailRecord thumbnail = r.get(THUMBNAIL.MEDIA_ID) == null ? null : r.into(THUMBNAIL);
-            Media           media     = mediaRepository.findMediaById(mediaId);
+            Media           media     = mediaById.get(mediaId);
             acc.photos.add(new MediaWithThumbnail(media, thumbnail));
         }
 

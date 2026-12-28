@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 @Slf4j
 @Component
@@ -31,8 +32,25 @@ public class ThumbnailGenerator {
                                           .keepAspectRatio(true)
                                           .asBufferedImage();
 
-        ImageIO.write(resized, "jpg", target.toFile());
+        writeSafely(resized, target);
 
         return new GeneratedThumbnail(target, resized.getWidth(), resized.getHeight());
+    }
+
+    /** Writes beside the target and then renames, so a half-written thumbnail is never visible. */
+    private static void writeSafely(BufferedImage image, Path target) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), "thumb", ".tmp");
+        try {
+            if (!ImageIO.write(image, "jpg", temporary.toFile())) {
+                throw new IOException("No JPEG writer for image of type " + image.getType());
+            }
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 }

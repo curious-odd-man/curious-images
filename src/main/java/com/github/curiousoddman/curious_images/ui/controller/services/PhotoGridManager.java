@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import java.util.HashMap;
 import java.io.File;
 import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
@@ -17,28 +18,21 @@ import com.github.curiousoddman.curious_images.persistence.PersonRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoTagRepository;
 import com.github.curiousoddman.curious_images.persistence.ThumbnailRepository;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridController;
-import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
-import static com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils.hasCachedFile;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class PhotoGridManager {
-    private static final int THUMBNAIL_GEN_DEBOUNCE_MS = 150;
 
     private final MediaRepository          mediaRepository;
     private final AlbumPhotoRepository     albumPhotoRepository;
@@ -46,11 +40,9 @@ public class PhotoGridManager {
     private final PersonRepository         personRepository;
     private final DuplicateGroupRepository duplicateGroupRepository;
     private final ThumbnailRepository      thumbnailRepository;
-    private final JobManager               jobManager;
+    private final ThumbnailService thumbnailService;
     private final MissingMediaService      missingMediaService;
 
-    private final Set<Long>     pendingThumbnailGenIds = new HashSet<>();
-    private final DelayedAction thumbnailGenDebounce   = new DelayedAction(THUMBNAIL_GEN_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
 
     private GridController gridController;
 
@@ -67,7 +59,6 @@ public class PhotoGridManager {
     }
 
     public void clear() {
-        pendingThumbnailGenIds.clear();
         gridController.clear();
     }
 
@@ -101,13 +92,7 @@ public class PhotoGridManager {
     public void loadPhotosForAlbum(long albumId) {
         Flow.begin()
             .cancelledBy(gridController.beginLoad())
-            .bg(() -> {
-                List<Long> photoIds = albumPhotoRepository.findPhotoIdsByAlbumId(albumId);
-                return photoIds.stream()
-                               .map(mediaRepository::findMediaById)
-                               .filter(Objects::nonNull)
-                               .toList();
-            })
+            .bg(() -> mediaRepository.findMediaInOrder(albumPhotoRepository.findPhotoIdsByAlbumId(albumId)))
             .bg(this::createData)
             .fx(gridController::populatePhotoGrid)
             .run();
@@ -123,22 +108,14 @@ public class PhotoGridManager {
         Map<Long, Integer>                                 duplicates = duplicateGroupRepository.countDuplicatesForPhotos(ids);
         Map<Long, ThumbnailRecord>                         thumbs     = thumbnailRepository.findByPhotoIds(ids);
 
-        // Looking at files is when we learn whether they are still there
-        Map<Long, Boolean> present = new HashMap<>();
-        photos.forEach(media -> present.put(media.getId(), media.getAbsolutePath() != null
-                && new File(media.getAbsolutePath()).isFile()));
-        missingMediaService.report(present);
-
-        List<Long> missing = new ArrayList<>();
+        List<Long> withoutThumbnail = new ArrayList<>();
         List<GridCellData> cellData = photos
                 .stream()
                 .map(media -> {
-                    ThumbnailRecord thumbnail  = thumbs.get(media.getId());
-                    String          thumbPath  = null;
-                    if (thumbnail != null && hasCachedFile(thumbnail)) {
-                        thumbPath = thumbnail.getCachePath();
-                    } else if (present.getOrDefault(media.getId(), false)) {
-                        missing.add(media.getId());
+                    ThumbnailRecord thumbnail = thumbs.get(media.getId());
+                    String          thumbPath = thumbnail == null ? null : thumbnail.getCachePath();
+                    if (thumbPath == null) {
+                        withoutThumbnail.add(media.getId());
                     }
                     return new GridCellData(
                             media,
@@ -151,23 +128,37 @@ public class PhotoGridManager {
                 })
                 .toList();
 
-        if (!missing.isEmpty()) {
-            queueThumbnailGeneration(missing);
+        if (!withoutThumbnail.isEmpty()) {
+            thumbnailService.request(withoutThumbnail);
         }
+        // Looking at files is slow on some drives, so the grid does not wait for it
+        Flow.begin()
+            .bg(() -> checkFiles(cellData))
+            .run();
 
         return cellData;
     }
 
-    private void queueThumbnailGeneration(List<Long> ids) {
-        pendingThumbnailGenIds.addAll(ids);
-        thumbnailGenDebounce.reSchedule(() -> {
-            if (pendingThumbnailGenIds.isEmpty()) {
-                return;
+    /**
+     * Records which originals are still there, and has thumbnails re-created whose cache file has
+     * disappeared.
+     */
+    private void checkFiles(List<GridCellData> cellData) {
+        Map<Long, Boolean> present = new HashMap<>();
+        List<Long>         lost    = new ArrayList<>();
+        for (GridCellData data : cellData) {
+            String path = data.media().getAbsolutePath();
+            present.put(data.mediaId(), path != null && new File(path).isFile());
+            String cached = data.thumbnail().path();
+            if (cached != null && !new File(cached).isFile()) {
+                data.thumbnail().setPath(null);
+                lost.add(data.mediaId());
             }
-            List<Long> batch = List.copyOf(pendingThumbnailGenIds);
-            pendingThumbnailGenIds.clear();
-            jobManager.submitThumbnailGenerationJob(batch);
-        });
+        }
+        missingMediaService.report(present);
+        if (!lost.isEmpty()) {
+            thumbnailService.alsoRequest(lost);
+        }
     }
 
 }

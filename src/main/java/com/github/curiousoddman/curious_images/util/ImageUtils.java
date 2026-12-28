@@ -12,7 +12,13 @@ import org.opencv.imgcodecs.Imgcodecs;
 import org.opencv.imgproc.Imgproc;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.util.Iterator;
 import java.awt.image.DataBufferByte;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -56,6 +62,76 @@ public class ImageUtils {
         } catch (Exception e) {
             log.warn("Failed to decode {}", sourceFile, e);
             return Optional.empty();
+        }
+    }
+
+    /**
+     * The still-encoded image to make a thumbnail from: the embedded preview for CR2, otherwise the
+     * whole file. Reading only, so that disk access can be kept apart from decoding.
+     */
+    public byte[] encodedImage(MediaPhotoRecord photo) throws IOException {
+        Path file = Path.of(photo.getAbsolutePath());
+        if (CR2_EXTENSION.equalsIgnoreCase(photo.getExtension())) {
+            return metadataExtractor.extractEmbeddedPreviewBytes(file)
+                                    .orElseThrow(() -> new IOException("No embedded preview in " + file));
+        }
+        return Files.readAllBytes(file);
+    }
+
+    /**
+     * Decodes at the smallest size JPEG can deliver cheaply (1/2, 1/4 or 1/8) that still has a
+     * longest edge of at least {@code longestEdge}. The caller must release the result.
+     */
+    public Mat decodeForThumbnail(byte[] encoded, MediaPhotoRecord photo, int longestEdge) throws IOException {
+        MatOfByte buffer = new MatOfByte(encoded);
+        Mat       image  = Imgcodecs.imdecode(buffer, decodeFlag(reductionFor(jpegLongestEdge(encoded), longestEdge)));
+        buffer.release();
+        if (image.empty()) {
+            throw new IOException("Could not decode " + photo.getAbsolutePath());
+        }
+        if (CR2_EXTENSION.equalsIgnoreCase(photo.getExtension())) {
+            rotateForOrientation(image, Objects.requireNonNullElse(photo.getOrientation(), 0));
+        }
+        return image;
+    }
+
+    static int reductionFor(int sourceEdge, int wantedEdge) {
+        for (int reduction : new int[]{8, 4, 2}) {
+            if (sourceEdge / reduction >= wantedEdge) {
+                return reduction;
+            }
+        }
+        return 1;
+    }
+
+    private static int decodeFlag(int reduction) {
+        return switch (reduction) {
+            case 2 -> Imgcodecs.IMREAD_REDUCED_COLOR_2;
+            case 4 -> Imgcodecs.IMREAD_REDUCED_COLOR_4;
+            case 8 -> Imgcodecs.IMREAD_REDUCED_COLOR_8;
+            default -> Imgcodecs.IMREAD_COLOR;
+        };
+    }
+
+    /** Longest edge from the JPEG header, or 0 if this is not a readable JPEG. */
+    static int jpegLongestEdge(byte[] encoded) {
+        if (encoded.length < 2 || encoded[0] != (byte) 0xFF || encoded[1] != (byte) 0xD8) {
+            return 0;
+        }
+        try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(encoded))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                return 0;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in);
+                return Math.max(reader.getWidth(0), reader.getHeight(0));
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            return 0; // decode at full size instead
         }
     }
 

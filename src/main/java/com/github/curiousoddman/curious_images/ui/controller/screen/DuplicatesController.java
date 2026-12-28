@@ -1,5 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.dedupe.DuplicateResolutionService;
@@ -21,7 +23,6 @@ import com.github.curiousoddman.curious_images.ui.controller.custom.DuplicateCel
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -65,7 +66,7 @@ public class DuplicatesController implements Initializable {
     private final DuplicateGroupRepository   duplicateGroupRepository;
     private final DuplicateResolutionService duplicateResolutionService;
     private final ThumbnailRepository        thumbnailRepository;
-    private final JobManager                 jobManager;
+    private final ThumbnailService           thumbnailService;
 
     @FXML
     public VBox   dupliacteItemsVbox;
@@ -92,6 +93,8 @@ public class DuplicatesController implements Initializable {
 
 
     private int currentGroupIndex = 0;
+
+    private final CancellationToken groupLoads = new CancellationToken();
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -149,15 +152,38 @@ public class DuplicatesController implements Initializable {
 
     public void activateDuplicatesView() {
         knownGroups.clear();
-        knownGroups.addAll(duplicateGroupRepository.findAllGroupsWithMembers());
-        if (knownGroups.isEmpty()) {
-            previousDuplicateButton.setDisable(true);
-            nextDuplicateButton.setDisable(true);
-            duplicateCounterLabel.setText("Nothing to display. Rerun duplicate detection...");
-            return;
-        }
-        currentGroupIndex = 0;
-        loadCurrentDuplicatesView();
+        visiblePhotoCells.clear();
+        dupliacteItemsVbox.getChildren()
+                          .clear();
+        previousDuplicateButton.setDisable(true);
+        nextDuplicateButton.setDisable(true);
+        setActionsDisabled(true);
+        duplicateCounterLabel.setText("Loading duplicates...");
+
+        Flow.begin()
+            .cancelledBy(groupLoads.cancelAndSnapshot())
+            .bg(duplicateGroupRepository::findAllGroupsWithMembers)
+            .fx(groups -> {
+                knownGroups.clear();
+                knownGroups.addAll(groups);
+                if (knownGroups.isEmpty()) {
+                    duplicateCounterLabel.setText("Nothing to display. Rerun duplicate detection...");
+                    return;
+                }
+                currentGroupIndex = 0;
+                loadCurrentDuplicatesView();
+            })
+            .onError(e -> {
+                log.error("Could not load duplicates", e);
+                duplicateCounterLabel.setText("Could not load duplicates");
+            });
+    }
+
+    private void setActionsDisabled(boolean disabled) {
+        keepAllButton.setDisable(disabled);
+        deleteAllButton.setDisable(disabled);
+        keepSelectedButton.setDisable(disabled);
+        deleteSelectedButton.setDisable(disabled);
     }
 
     // ----------------------------------------------------------------------------------------
@@ -207,6 +233,8 @@ public class DuplicatesController implements Initializable {
             })
             .fx(loaded -> {
                 duplicateItems.setAll(loaded.cells());
+                keepAllButton.setDisable(false);
+                deleteAllButton.setDisable(false);
                 if (!loaded.ids()
                            .isEmpty()) {
                     queueThumbnailGeneration(loaded.ids());
@@ -284,13 +312,13 @@ public class DuplicatesController implements Initializable {
             }
             List<Long> batch = List.copyOf(pendingThumbnailGenIds);
             pendingThumbnailGenIds.clear();
-            jobManager.submitThumbnailGenerationJob(batch);
+            thumbnailService.request(batch);
         });
     }
 
     /**
      * Swaps the placeholder image of any still-visible duplicate cell for the real thumbnail,
-     * once {@code ThumbnailGenerationJob} has generated it. Photo IDs not currently in
+     * once {@link ThumbnailService} has generated it. Photo IDs not currently in
      * {@link #visiblePhotoCells} (accordion reloaded/collapsed since the request was made) are
      * simply skipped — not an error, since {@link #loadCurrentDuplicatesView} always does a fresh, correct
      * lookup on the next reload.

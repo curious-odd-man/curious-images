@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.dedupe.DuplicateResolutionService;
@@ -20,7 +21,6 @@ import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -79,7 +79,7 @@ public class FolderDuplicatesController implements Initializable {
     private final FolderDuplicateGroupingService folderDuplicateGroupingService;
     private final DuplicateResolutionService     duplicateResolutionService;
     private final ThumbnailRepository            thumbnailRepository;
-    private final JobManager                     jobManager;
+    private final ThumbnailService thumbnailService;
 
     @FXML
     public VBox                          listPane;
@@ -299,7 +299,7 @@ public class FolderDuplicatesController implements Initializable {
             }
             List<Long> batch = List.copyOf(pendingThumbnailGenIds);
             pendingThumbnailGenIds.clear();
-            jobManager.submitThumbnailGenerationJob(batch);
+            thumbnailService.request(batch);
         });
     }
 

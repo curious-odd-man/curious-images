@@ -14,7 +14,7 @@ import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepo
 import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepository.Field;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
-import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jooq.DSLContext;
@@ -72,7 +72,7 @@ public class MediaRotationService {
     private final PersonCorrectionService     personCorrectionService;
     private final FaceVectorIndex             faceVectorIndex;
     private final ClipVectorIndex             clipVectorIndex;
-    private final JobManager                  jobManager;
+    private final ThumbnailService thumbnailService;
     private final TimeProvider                timeProvider;
 
     /**
@@ -153,7 +153,7 @@ public class MediaRotationService {
         deleteFaceThumbnailFiles(faces);
         removeFromLuceneIndexes(mediaId, faceIds);
 
-        jobManager.submitThumbnailGenerationJob(List.of(mediaId));
+        thumbnailService.regenerate(mediaId);
     }
 
     private void deleteFaceThumbnailFiles(List<FaceRecord> faces) {

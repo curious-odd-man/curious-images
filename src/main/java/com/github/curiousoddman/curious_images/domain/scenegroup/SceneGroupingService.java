@@ -144,7 +144,7 @@ public class SceneGroupingService {
      * Resolves and hashes the cheapest available decodable source for a photo: the existing
      * thumbnail file if one's already been generated (small, fast to decode), falling back to the
      * original source file otherwise (e.g. a photo just added to an album whose on-demand
-     * thumbnail hasn't been generated yet — see {@code ThumbnailGenerationJob}). Result is cached
+     * thumbnail hasn't been generated yet — see {@code ThumbnailService}). Result is cached
      * per photo for the lifetime of one {@link #processAlbum} call, including negative results
      * (undecodable photos stay {@code null}-cached so they're not retried against every other
      * candidate in the same pass).

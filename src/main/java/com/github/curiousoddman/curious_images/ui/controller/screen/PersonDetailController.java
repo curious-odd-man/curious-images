@@ -172,10 +172,8 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                                 faces.stream()
                                      .map(FaceRecord::getMediaId)
                                      .toList()));
-                List<Media> photos = mediaIds.stream()
-                                             .map(id -> mediaRepository.findMediaByIdIn(List.of(id)))
-                                             .flatMap(List::stream)
-                                             .filter(Objects::nonNull)
+                List<Media> photos = mediaRepository.findMediaInOrder(mediaIds)
+                                             .stream()
                                              .sorted(PersonDetailController::compareByDate)
                                              .toList();
 

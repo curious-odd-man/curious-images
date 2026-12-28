@@ -11,6 +11,7 @@ import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import com.github.curiousoddman.curious_images.ui.util.MediaActions;
 import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
@@ -70,6 +71,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     private final FxmlLoader     fxmlLoader;
     private final ThumbnailUtils thumbnailUtils;
+    private final ThumbnailService thumbnailService;
     private final MediaActions   mediaActions;
     private final MissingMediaService missingMediaService;
 
@@ -262,6 +264,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     @Override
     public void onRowShown(PhotoGridRowController row, List<GridCellData> photos) {
+        requestForScreen(photos);
         RowInfo rowInfo = getRowInfo(row, photos, visiblePhotoCells, photoGridModel.snapshot());
         Flow.begin()
             .cancelledBy(rowInfo.snapshot())
@@ -394,6 +397,26 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     public void onRowHidden(PhotoGridRowController row, List<GridCellData> previousPhotos) {
         for (GridCellData photo : previousPhotos) {
             visiblePhotoCells.remove(photo.mediaId());
+        }
+        thumbnailService.deprioritize(previousPhotos.stream()
+                                                    .map(GridCellData::mediaId)
+                                                    .toList());
+    }
+
+    private void requestForScreen(List<GridCellData> photos) {
+        List<Long> wanted = new ArrayList<>();
+        for (GridCellData photo : photos) {
+            if (!photo.thumbnail().isPending()) {
+                continue;
+            }
+            if (thumbnailService.isFailed(photo.mediaId())) {
+                photo.thumbnail().setUnavailable();
+            } else {
+                wanted.add(photo.mediaId());
+            }
+        }
+        if (!wanted.isEmpty()) {
+            thumbnailService.prioritize(wanted);
         }
     }
 

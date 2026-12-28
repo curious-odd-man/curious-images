@@ -23,6 +23,7 @@ import static com.github.curiousoddman.curious_images.ui.controller.custom.GridC
 public class ThumbnailUtils {
     private final ThumbnailRepository thumbnailRepository;
     private final PhotoTagRepository  photoTagRepository;
+    private final ThumbnailService    thumbnailService;
 
     /**
      * @param gridData looks up any entry of the grid, including ones scrolled out of view, so
@@ -35,16 +36,23 @@ public class ThumbnailUtils {
         Flow.begin()
             .bg(() -> thumbnailRepository.findByPhotoIds(ids))
             .fx(thumbs -> {
-                for (Map.Entry<Long, ThumbnailRecord> entry : thumbs.entrySet()) {
-                    GridCellData data = gridData.apply(entry.getKey());
-                    if (data == null || !hasCachedFile(entry.getValue())) {
+                for (Long id : ids) {
+                    GridCellData data = gridData.apply(id);
+                    if (data == null) {
                         continue;
                     }
-                    data.thumbnail()
-                        .setPath(entry.getValue()
-                                      .getCachePath());
+                    ThumbnailRecord thumbnail = thumbs.get(id);
+                    if (thumbnailService.isFailed(id)) {
+                        data.thumbnail()
+                            .setUnavailable();
+                    } else if (thumbnail != null && hasCachedFile(thumbnail)) {
+                        data.thumbnail()
+                            .setPath(thumbnail.getCachePath());
+                    } else {
+                        continue;
+                    }
 
-                    GridCellController cell = visiblePhotoCells.get(entry.getKey());
+                    GridCellController cell = visiblePhotoCells.get(id);
                     if (cell != null && cell.getGridCellData() == data) {
                         cell.showImage(data);
                     }

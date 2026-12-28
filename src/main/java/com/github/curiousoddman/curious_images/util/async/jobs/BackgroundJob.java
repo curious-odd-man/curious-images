@@ -32,8 +32,7 @@ public abstract class BackgroundJob {
      * Whether {@code JobManager} should treat this job class as supersedable: a newer submission
      * of the same class drops any not-yet-started queued instance and requests interruption of a
      * currently-running one, rather than being discarded as a duplicate. Default {@code false} —
-     * no behavior change for existing job classes. See {@code ThumbnailGenerationJob} for the
-     * motivating case (implementation plan §5).
+     * no behavior change for existing job classes. See {@code SceneGroupingJob}.
      */
     public boolean isSupersedable() {
         return false;

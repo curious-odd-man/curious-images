@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.persistence;
 
+import java.util.stream.Collectors;
+import java.util.Objects;
+import java.util.Map;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaVideoRecord;
 import com.github.curiousoddman.curious_images.domain.dedupe.MediaForHashing;
@@ -483,7 +486,7 @@ public class MediaRepository {
     }
 
     /**
-     * Mixed photo+video lookup by id — used by {@code ThumbnailGenerationJob}, which now
+     * Mixed photo+video lookup by id — used by {@code ThumbnailService}, which now
      * generates thumbnails for whichever media type the grid actually asked for (see
      * implementation plan §3).
      */
@@ -654,6 +657,18 @@ public class MediaRepository {
 
     private JSON toJson(String json) {
         return json == null ? null : JSON.valueOf(json);
+    }
+
+    /**
+     * Like {@link #findMediaByIdIn}, but keeps the order of {@code ids}. Unknown ids are left out.
+     */
+    public List<Media> findMediaInOrder(List<Long> ids) {
+        Map<Long, Media> byId = findMediaByIdIn(ids).stream()
+                                                    .collect(Collectors.toMap(Media::getId, Function.identity()));
+        return ids.stream()
+                  .map(byId::get)
+                  .filter(Objects::nonNull)
+                  .toList();
     }
 
     public Media findMediaById(Long mediaId) {

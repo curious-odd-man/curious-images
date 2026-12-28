@@ -21,9 +21,6 @@ import com.github.curiousoddman.curious_images.domain.ai.PersonClusteringService
 import com.github.curiousoddman.curious_images.domain.ai.RetinaFaceDetector;
 import com.github.curiousoddman.curious_images.domain.ai.VideoFrameSampler;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.PersonService;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailGenerationJob;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailGenerator;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.VideoThumbnailGenerator;
 import com.github.curiousoddman.curious_images.domain.dedupe.DuplicateDetectionJob;
 import com.github.curiousoddman.curious_images.domain.dedupe.hasher.FileHasher;
 import com.github.curiousoddman.curious_images.domain.dedupe.hasher.PixelHasher;
@@ -54,7 +51,6 @@ import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepo
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoPreviewRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoTagRepository;
-import com.github.curiousoddman.curious_images.persistence.ThumbnailRepository;
 import com.github.curiousoddman.curious_images.util.ImageUtils;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
 import lombok.RequiredArgsConstructor;
@@ -70,12 +66,9 @@ public class JobFactory {
     private final ImportRootRepository        importRootRepository;
     private final FolderRepository            folderRepository;
     private final MediaRepository             mediaRepository;
-    private final ThumbnailRepository         thumbnailRepository;
     private final PhotoPreviewRepository      photoPreviewRepository;
     private final PhotoMetadataExtractor      photoMetadataExtractor;
     private final VideoMetadataExtractor      videoMetadataExtractor;
-    private final ThumbnailGenerator          thumbnailGenerator;
-    private final VideoThumbnailGenerator     videoThumbnailGenerator;
     private final ImageUtils                  imageUtils;
     private final VideoFrameSampler           videoFrameSampler;
     private final TimeProvider                timeProvider;
@@ -133,23 +126,6 @@ public class JobFactory {
                 statsSessionFactory,
                 missingMediaService,
                 missingMediaRepository
-        );
-    }
-
-    /**
-     * Supersedable, on-demand real-thumbnail generation for a page/selection of media IDs — see
-     * implementation plan §5/§6. Submitted by {@code LibraryController} whenever the grid is
-     * about to render a set of media IDs, never as a bulk sweep.
-     */
-    public ThumbnailGenerationJob createThumbnailGenerationJob(List<Long> photoIds) {
-        return new ThumbnailGenerationJob(
-                mediaRepository,
-                thumbnailRepository,
-                imageUtils,
-                videoThumbnailGenerator,
-                thumbnailGenerator,
-                timeProvider,
-                photoIds
         );
     }
 

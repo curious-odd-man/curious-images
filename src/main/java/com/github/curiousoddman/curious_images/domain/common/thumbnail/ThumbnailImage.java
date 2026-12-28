@@ -23,7 +23,8 @@ public class ThumbnailImage {
         }
     };
 
-    private volatile String path;
+    private volatile String  path;
+    private volatile boolean unavailable;
 
     /**
      * @param path cached thumbnail file, or {@code null} if it is not generated yet
@@ -37,6 +38,25 @@ public class ThumbnailImage {
             CACHE.remove(newPath); // the file may have been regenerated
         }
         path = newPath;
+        unavailable = false;
+    }
+
+    /** No thumbnail can be shown: the file is gone or could not be decoded. */
+    public void setUnavailable() {
+        unavailable = true;
+    }
+
+    /** Still waiting for a thumbnail. */
+    public boolean isPending() {
+        return path == null && !unavailable;
+    }
+
+    public boolean isUnavailable() {
+        return unavailable;
+    }
+
+    public String path() {
+        return path;
     }
 
     public Image get() {

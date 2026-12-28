@@ -56,6 +56,9 @@ import static com.github.curiousoddman.curious_images.util.HumanReadableUtils.si
 @Scope("prototype")
 @RequiredArgsConstructor
 public class GridCellController implements Initializable {
+    private static final String LOADING_TEXT    = "Loading...";
+    private static final String NO_PREVIEW_TEXT = "No preview";
+
     private final Tooltip iconsTooltip = new Tooltip();
 
     private final GridContextMenu     gridContextMenu;
@@ -185,6 +188,7 @@ public class GridCellController implements Initializable {
         stopHoverPreview();
         this.gridCellData = data;
         refreshMissing();
+        placeholderLabel.setText(LOADING_TEXT);
         fxManage(cellRoot, placeholderRect, placeholderLabel);
         fxUnmanage(imageView, iconsHbox, videoPlayOverlay);
         cellTooltip.setText(data.tooltipText());
@@ -210,6 +214,7 @@ public class GridCellController implements Initializable {
         }
 
         if (data.image() == null) {
+            placeholderLabel.setText(data.thumbnail().isUnavailable() ? NO_PREVIEW_TEXT : LOADING_TEXT);
             fxManage(placeholderRect, placeholderLabel);
             fxUnmanage(imageView);
         } else {

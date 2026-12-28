@@ -58,7 +58,7 @@ public class JobManager {
     }
 
     /**
-     * Supersedable jobs (e.g. {@code ThumbnailGenerationJob}) always get accepted: any
+     * Supersedable jobs (e.g. {@code SceneGroupingJob}) always get accepted: any
      * not-yet-started queued instance of the same class is dropped — a newer request already
      * supersedes it — and a currently-running instance of the same class is asked to stop via
      * {@link BackgroundJob#requestInterrupt()}. It can't be aborted mid-file, so there's a small,
@@ -232,16 +232,6 @@ public class JobManager {
 
     public Optional<JobDescriptor> submitAddFilesJob(AddFilesRequest request) {
         return submit(jobFactory.createAddFilesJob(request, this));
-    }
-
-    /**
-     * Requests on-demand real-thumbnail generation for a page/selection of media IDs — submitted
-     * by {@code LibraryController} whenever the grid is about to render a set of media IDs.
-     * Supersedable (see {@code ThumbnailGenerationJob#isSupersedable()}) — a fresh call always
-     * takes priority over one still queued or running for a previous selection.
-     */
-    public Optional<JobDescriptor> submitThumbnailGenerationJob(List<Long> photoIds) {
-        return submit(jobFactory.createThumbnailGenerationJob(photoIds));
     }
 
     public Optional<JobDescriptor> submitAlbumGenerationJob() {

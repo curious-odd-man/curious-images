@@ -302,7 +302,7 @@ public class ImportJob extends BackgroundJob {
      * per-file write beyond {@code PHOTO} itself is this quick-preview upsert, and only when
      * {@link PhotoMetadataExtractor} found an embedded EXIF preview (JPEG only) while parsing
      * metadata above — piggybacked onto the same batched flush, so it costs no extra disk writes.
-     * The real thumbnail is generated later, on demand, by {@code ThumbnailGenerationJob} — only
+     * The real thumbnail is generated later, on demand, by {@code ThumbnailService} — only
      * for photos the UI actually asks to see.
      */
     private void queuePreview(long photoId, ExtractedMetadata metadata, List<Query> buffer) {
