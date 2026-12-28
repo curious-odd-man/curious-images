@@ -9,9 +9,7 @@ no thumbnails until it finishes, which on a first import or AI run can be a very
 **Suggestion:** keep `JobManager` and its progress bar, but give thumbnail generation its own lane (a second worker for
 jobs marked interactive). Check that concurrent writes with the running job are safe.
 
-> What is better? Second interactive job lane, or just use `Flow` without JobManager? On one hand it is nice to have
-> progress bar and the long running background tasks are not common, once import is done once. Well. I can't really make
-> up my mind here...
+> Use flow and remove this job out of JobManager.
 
 ## P2. Thumbnail generation is slower than it needs to be
 
