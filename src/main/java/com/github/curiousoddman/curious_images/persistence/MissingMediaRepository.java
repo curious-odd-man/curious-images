@@ -1,6 +1,7 @@
 package com.github.curiousoddman.curious_images.persistence;
 
 import lombok.RequiredArgsConstructor;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 import static com.github.curiousoddman.curious_images.dbobj.Tables.IMPORT_ROOT;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;
 
 /**
  * {@code media_missing} and {@code tracked_root}. Written with plain jOOQ, so it does not depend
@@ -36,6 +38,44 @@ public class MissingMediaRepository {
         return new HashSet<>(dsl.select(MEDIA_ID)
                                 .from(MISSING)
                                 .fetch(MEDIA_ID));
+    }
+
+    public Set<Long> findFoldersOf(Collection<Long> mediaIds) {
+        return new HashSet<>(dsl.selectDistinct(MEDIA.FOLDER_ID)
+                                .from(MEDIA)
+                                .where(MEDIA.ID.in(mediaIds))
+                                .fetch(MEDIA.FOLDER_ID));
+    }
+
+    public Set<Long> findFoldersWithMissingMedia() {
+        return new HashSet<>(dsl.selectDistinct(MEDIA.FOLDER_ID)
+                                .from(MEDIA)
+                                .where(MEDIA.ID.in(dsl.select(MEDIA_ID)
+                                                      .from(MISSING)))
+                                .fetch(MEDIA.FOLDER_ID));
+    }
+
+    public Set<Long> findFoldersWithPresentMedia() {
+        return new HashSet<>(dsl.selectDistinct(MEDIA.FOLDER_ID)
+                                .from(MEDIA)
+                                .where(isPresent())
+                                .fetch(MEDIA.FOLDER_ID));
+    }
+
+    /**
+     * Whether any of these folders (not their subfolders) holds a file that is still there.
+     */
+    public boolean hasPresentMedia(Collection<Long> folderIds) {
+        return dsl.fetchExists(dsl.selectOne()
+                                  .from(MEDIA)
+                                  .where(MEDIA.FOLDER_ID.in(folderIds))
+                                  .and(isPresent()));
+    }
+
+    private Condition isPresent() {
+        return DSL.notExists(dsl.selectOne()
+                                .from(MISSING)
+                                .where(MEDIA_ID.eq(MEDIA.ID)));
     }
 
     public void markMissing(Collection<Long> mediaIds, LocalDateTime now) {

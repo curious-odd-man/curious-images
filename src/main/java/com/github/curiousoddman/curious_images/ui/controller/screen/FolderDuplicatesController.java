@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
@@ -79,7 +82,8 @@ public class FolderDuplicatesController implements Initializable {
     private final FolderDuplicateGroupingService folderDuplicateGroupingService;
     private final DuplicateResolutionService     duplicateResolutionService;
     private final ThumbnailRepository            thumbnailRepository;
-    private final ThumbnailService thumbnailService;
+    private final ThumbnailService               thumbnailService;
+    private final ApplicationEventPublisher      eventPublisher;
 
     @FXML
     public VBox                          listPane;
@@ -423,12 +427,19 @@ public class FolderDuplicatesController implements Initializable {
         Flow.begin()
             .bg(() -> duplicateResolutionService.resolveFolderPair(pairToResolve, strategy, keptFolderIds))
             .fx(result -> {
+                if (!result.deletedPhotoIds().isEmpty()) {
+                    eventPublisher.publishEvent(new MediaRemovedEvent(this, Set.copyOf(result.deletedPhotoIds()), null));
+                }
                 if (!result.failures()
                            .isEmpty()) {
                     PhotoFailure.displayAlert(result.failures(), detailPane);
                 }
                 showList();
             })
-            .run();
+            .onError(e -> {
+                log.error("Could not resolve folder duplicates", e);
+                AlertHelper.showWarning(detailPane, "Could not process these duplicates", String.valueOf(e.getMessage()));
+                showList();
+            });
     }
 }

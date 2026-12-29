@@ -111,12 +111,7 @@ public class SearchService {
             return clipVectorIndex.search(textEmbedding, topK);
         }
 
-        Set<Long>  candidates      = filtered.get();
-        List<Long> semanticResults = clipVectorIndex.search(textEmbedding, topK * 5);
-        return semanticResults.stream()
-                              .filter(candidates::contains)
-                              .limit(topK)
-                              .collect(Collectors.toList());
+        return clipVectorIndex.search(textEmbedding, topK, filtered.get());
     }
 
     /**

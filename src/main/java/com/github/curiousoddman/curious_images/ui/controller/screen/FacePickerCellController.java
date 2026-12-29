@@ -123,7 +123,15 @@ public class FacePickerCellController implements Initializable {
         loadIndicator.setVisible(true);
         thumbImageView.setImage(null);
 
-        loadImage(thumbImageView, loadIndicator, face);
+        Flow.begin()
+            .bg(() -> resolveThumbnail(face))
+            .fx(img -> {
+                if (this.face == face) { // the cell may show another face by now
+                    thumbImageView.setImage(img);
+                    loadIndicator.setVisible(false);
+                }
+            })
+            .run();
     }
 
     /**

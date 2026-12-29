@@ -5,7 +5,6 @@ import com.github.curiousoddman.curious_images.dbobj.tables.records.TagEmbedding
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Query;
-import org.jooq.Record2;
 import org.jooq.Result;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
@@ -105,19 +104,24 @@ public class PhotoTagRepository {
                   .set(MEDIA_TAG.TAG_SOURCE, "AI");
     }
 
+    /**
+     * The tag definitions carry their embeddings, so each one is read once and shared, instead of
+     * being joined onto every media row.
+     */
     public Map<Long, Map<MediaTagRecord, TagEmbeddingRecord>> findForPhotos(Collection<Long> photoIds) {
-        Result<Record2<MediaTagRecord, TagEmbeddingRecord>> result = dsl.select(MEDIA_TAG, TAG_EMBEDDING)
-                                                                        .from(MEDIA_TAG)
-                                                                        .join(TAG_EMBEDDING)
-                                                                        .on(MEDIA_TAG.TAG_ID.eq(TAG_EMBEDDING.ID))
-                                                                        .where(MEDIA_TAG.MEDIA_ID.in(photoIds))
-                                                                        .fetch();
+        Result<MediaTagRecord> mediaTags = dsl.selectFrom(MEDIA_TAG)
+                                              .where(MEDIA_TAG.MEDIA_ID.in(photoIds))
+                                              .fetch();
+        Map<Long, TagEmbeddingRecord> definitions = dsl.selectFrom(TAG_EMBEDDING)
+                                                       .where(TAG_EMBEDDING.ID.in(mediaTags.getValues(MEDIA_TAG.TAG_ID)
+                                                                                           .stream()
+                                                                                           .distinct()
+                                                                                           .toList()))
+                                                       .fetchMap(TAG_EMBEDDING.ID);
         Map<Long, Map<MediaTagRecord, TagEmbeddingRecord>> map = new HashMap<>();
-        for (Record2<MediaTagRecord, TagEmbeddingRecord> row : result) {
-            MediaTagRecord     MediaTagRecord     = row.value1();
-            TagEmbeddingRecord tagEmbeddingRecord = row.value2();
-            map.computeIfAbsent(MediaTagRecord.getMediaId(), _ -> new HashMap<>())
-               .put(MediaTagRecord, tagEmbeddingRecord);
+        for (MediaTagRecord mediaTag : mediaTags) {
+            map.computeIfAbsent(mediaTag.getMediaId(), _ -> new HashMap<>())
+               .put(mediaTag, definitions.get(mediaTag.getTagId()));
         }
 
         return map;

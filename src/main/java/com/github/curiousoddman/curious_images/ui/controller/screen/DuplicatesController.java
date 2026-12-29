@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
@@ -67,6 +70,7 @@ public class DuplicatesController implements Initializable {
     private final DuplicateResolutionService duplicateResolutionService;
     private final ThumbnailRepository        thumbnailRepository;
     private final ThumbnailService           thumbnailService;
+    private final ApplicationEventPublisher  eventPublisher;
 
     @FXML
     public VBox   dupliacteItemsVbox;
@@ -129,25 +133,21 @@ public class DuplicatesController implements Initializable {
     @FXML
     public void onKeepSelectedClicked(ActionEvent event) {
         resolveActivePane(DupResolveStrategy.KEEP_CHECKED);
-        showNextDuplicate(event);
     }
 
     @FXML
     public void onDeleteSelectedClicked(ActionEvent event) {
         resolveActivePane(DupResolveStrategy.REMOVE_CHECKED);
-        showNextDuplicate(event);
     }
 
     @FXML
     public void onKeepAll(ActionEvent event) {
         resolveActivePane(DupResolveStrategy.KEEP_ALL);
-        showNextDuplicate(event);
     }
 
     @FXML
     public void onDeleteAll(ActionEvent event) {
         resolveActivePane(DupResolveStrategy.REMOVE_ALL);
-        showNextDuplicate(event);
     }
 
     public void activateDuplicatesView() {
@@ -194,17 +194,18 @@ public class DuplicatesController implements Initializable {
         updateDuplicateControls();
         ObservableList<Node> duplicateItems = dupliacteItemsVbox.getChildren();
         visiblePhotoCells.clear();
-        keepSelectedButton.setDisable(true);
-        deleteSelectedButton.setDisable(true);
+        setActionsDisabled(true);
+        DuplicateGroup currentGroup = knownGroups.get(currentGroupIndex);
 
         Flow.begin()
+            .cancelledBy(groupLoads.cancelAndSnapshot())
             .bg(() -> {
-                DuplicateGroup currentGroup = knownGroups.get(currentGroupIndex);
 
                 Map<Long, Map<String, DetailRow>> allValues = getPropertiesMarkedDifferent(currentGroup);
 
                 List<Long> ids   = new ArrayList<>();
                 List<Pane> cells = new ArrayList<>();
+                Map<Long, DuplicateCellController> controllers = new HashMap<>();
 
                 List<Media> groupPhotos = currentGroup
                         .photos()
@@ -218,7 +219,7 @@ public class DuplicatesController implements Initializable {
                             Long id = pwt.media()
                                          .getId();
                             DuplicateCell duplicateCell = createDuplicateCell(pwt, allValues, groupPhotos, cells.size());
-                            visiblePhotoCells.put(id, duplicateCell.controller());
+                            controllers.put(id, duplicateCell.controller());
                             cells.add(duplicateCell.pane());
                             duplicateCell.checkBox()
                                          .selectedProperty()
@@ -229,10 +230,11 @@ public class DuplicatesController implements Initializable {
                             }
                         });
 
-                return new LoadedDuplicates(cells, ids);
+                return new LoadedDuplicates(cells, controllers, ids);
             })
             .fx(loaded -> {
                 duplicateItems.setAll(loaded.cells());
+                visiblePhotoCells.putAll(loaded.controllers());
                 keepAllButton.setDisable(false);
                 deleteAllButton.setDisable(false);
                 if (!loaded.ids()
@@ -243,7 +245,8 @@ public class DuplicatesController implements Initializable {
             .run();
     }
 
-    private record LoadedDuplicates(List<Pane> cells, List<Long> ids) {}
+    private record LoadedDuplicates(List<Pane> cells, Map<Long, DuplicateCellController> controllers,
+                                    List<Long> ids) {}
 
     private static Map<Long, Map<String, DetailRow>> getPropertiesMarkedDifferent(DuplicateGroup currentGroup) {
         Map<Long, Map<String, DetailRow>> allValues = currentGroup
@@ -378,11 +381,17 @@ public class DuplicatesController implements Initializable {
     }
 
     private void resolveActivePane(DupResolveStrategy strategy) {
+        if (knownGroups.isEmpty()) {
+            return;
+        }
         List<Media>    toDrop       = new ArrayList<>();
         DuplicateGroup currentGroup = knownGroups.get(currentGroupIndex);
         for (MediaWithThumbnail mediaWithThumbnail : currentGroup.photos()) {
             Media                   media                   = mediaWithThumbnail.media();
             DuplicateCellController duplicateCellController = visiblePhotoCells.get(media.getId());
+            if (duplicateCellController == null) {
+                return; // still loading
+            }
             boolean currentImageSelected = duplicateCellController.checkBox()
                                                                   .isSelected();
 
@@ -396,18 +405,52 @@ public class DuplicatesController implements Initializable {
             return;
         }
 
-        keepSelectedButton.setDisable(true);
-        deleteSelectedButton.setDisable(true);
+        setActionsDisabled(true);
+        previousDuplicateButton.setDisable(true);
+        nextDuplicateButton.setDisable(true);
         Flow.begin()
-            .bg(() -> {
-                DuplicateResolutionService.Result result = duplicateResolutionService.resolve(currentGroup.groupId(), toDrop, strategy);
-                if (!result.failures()
-                           .isEmpty()) {
-                    PhotoFailure.displayAlert(result.failures(), dupliacteItemsVbox);
-                }
-                loadCurrentDuplicatesView();
-            })
-            .run();
+            .bg(() -> duplicateResolutionService.resolve(currentGroup.groupId(), toDrop, strategy))
+            .fx(result -> onResolved(currentGroup, strategy, result))
+            .onError(e -> {
+                log.error("Could not resolve duplicate group {}", currentGroup.groupId(), e);
+                AlertHelper.showWarning(dupliacteItemsVbox, "Could not process these duplicates", String.valueOf(e.getMessage()));
+                activateDuplicatesView(); // show what is really there
+            });
+    }
+
+    private void onResolved(DuplicateGroup group, DupResolveStrategy strategy, DuplicateResolutionService.Result result) {
+        if (!result.deletedPhotoIds().isEmpty()) {
+            eventPublisher.publishEvent(new MediaRemovedEvent(this, Set.copyOf(result.deletedPhotoIds()), null));
+        }
+        if (!result.failures().isEmpty()) {
+            PhotoFailure.displayAlert(result.failures(), dupliacteItemsVbox);
+        }
+        int index = knownGroups.indexOf(group);
+        if (index < 0) {
+            return; // the list was reloaded meanwhile
+        }
+        List<MediaWithThumbnail> left = group.photos()
+                                             .stream()
+                                             .filter(p -> !result.deletedPhotoIds().contains(p.media().getId()))
+                                             .toList();
+        if (strategy == DupResolveStrategy.KEEP_ALL || left.size() < 2) {
+            knownGroups.remove(index);
+        } else {
+            knownGroups.set(index, new DuplicateGroup(group.groupId(), group.extension(), group.pixelHash(), left));
+            if (result.failures().isEmpty()) {
+                index++;
+            }
+        }
+
+        if (knownGroups.isEmpty()) {
+            visiblePhotoCells.clear();
+            dupliacteItemsVbox.getChildren()
+                              .clear();
+            duplicateCounterLabel.setText("No duplicates left to review");
+            return;
+        }
+        currentGroupIndex = Math.min(index, knownGroups.size() - 1);
+        loadCurrentDuplicatesView();
     }
 
 // ----------------------------------------------------------------------------------------

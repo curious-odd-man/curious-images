@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import java.util.Set;
 import java.util.Map;
 import java.util.ArrayList;
@@ -121,6 +122,13 @@ public class SlideshowController implements Initializable {
 
     private final PauseTransition zoomLabelTimer = new PauseTransition(Duration.seconds(1));
 
+    // ── Images ──────────────────────────────────────────────────────────────
+    private final CancellationToken photoLoads = new CancellationToken();
+    private       SlideshowImages   images;
+    private       FadeTransition    fadeOut;
+    private       FadeTransition    fadeIn;
+    private       boolean           fullSizeRequested;
+
     // ── Placeholder for missing thumbnail ───────────────────────────────────
     private Image noImageAvailable;
 
@@ -131,6 +139,7 @@ public class SlideshowController implements Initializable {
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         noImageAvailable = new Image(getClass().getResourceAsStream("/img/noimage.png"));
+        images = new SlideshowImages();
 
         for (ImageView iv : new ImageView[]{thumbnailImageView, fullImageView}) {
             iv.setPreserveRatio(true);
@@ -187,56 +196,97 @@ public class SlideshowController implements Initializable {
         prevButton.setDisable(index == 0);
         nextButton.setDisable(index == slideshowMedia.size() - 1);
 
-        // 1. Load and show thumbnail immediately
-        ThumbnailRecord thumbnailRecord = thumbnailRepository.findByMediaId(media.getId())
-                                                             .orElse(null);
-        Image thumb = loadThumbnailImage(thumbnailRecord);
-        thumbnailImageView.setImage(thumb);
+        stopFades();
+        fullSizeRequested = false;
+        thumbnailImageView.setImage(null);
         thumbnailImageView.setOpacity(1.0);
-        fullImageView.setOpacity(0.0);
         fullImageView.setImage(null);
+        fullImageView.setOpacity(0.0);
 
-        // 2. Try to load full-res original in background
         String absolutePath = media.getAbsolutePath();
-        File    sourceFile = absolutePath != null ? new File(absolutePath) : null;
-        boolean present    = sourceFile != null && sourceFile.isFile();
-        Flow.begin()
-            .bg(() -> missingMediaService.report(Map.of(media.getId(), present)))
-            .run();
-
-        if (present) {
-
-            // Background-loading: JavaFX decodes off the FX thread
-            Image fullImage = new Image(sourceFile.toURI()
-                                                  .toString(), 0, 0, true, true, true);
-            fullImage.progressProperty()
-                     .addListener((obs, oldVal, newVal) -> {
-                         if (newVal.doubleValue() >= 1.0 && !fullImage.isError()) {
-                             // Only apply if the user hasn't navigated away
-                             if (slideshowMedia.get(currentIndex) == media) {
-                                 fullImageView.setImage(fullImage);
-                                 if (media.isPhoto()) {
-                                     rotateIfNeeded(media.photo()
-                                                         .getOrientation());
-                                 }
-                                 crossFadeToFull();
-                                 runOnFxThread(() -> rootPane.requestFocus());
-                             }
-                         }
-                     });
-            fullImage.errorProperty()
-                     .addListener((obs, was, isError) -> {
-                         if (isError) {
-                             log.warn("Failed to decode full-res image: {}", absolutePath);
-                             // thumbnail stays visible; no warning — file exists but is unreadable
-                         }
-                     });
-        } else {
-            // File missing from disk — keep thumbnail, show warning badge
-            fileNotFoundPathLabel.setText("File not found on disk\n"
-                    + (absolutePath != null ? absolutePath : "(path unknown)"));
-            fileNotFoundPathLabel.setVisible(true);
+        Image  original     = absolutePath == null || !media.isPhoto() ? null : images.screenSize(media);
+        if (original != null && original.getProgress() >= 1.0 && !original.isError()) {
+            showOriginal(media, original, false); // preloaded: no need for the thumbnail
+        } else if (original != null) {
+            original.progressProperty()
+                    .addListener((obs, oldVal, newVal) -> {
+                        // Only apply if the user hasn't navigated away
+                        if (newVal.doubleValue() >= 1.0 && !original.isError() && isCurrent(media)
+                                && fullImageView.getImage() == null) {
+                            showOriginal(media, original, true);
+                        }
+                    });
+            // thumbnail stays visible if the file exists but cannot be decoded
         }
+
+        // The database and the disk are asked off the FX thread
+        Flow.begin()
+            .cancelledBy(photoLoads.cancelAndSnapshot())
+            .bg(() -> {
+                boolean present = absolutePath != null && new File(absolutePath).isFile();
+                missingMediaService.report(Map.of(media.getId(), present));
+                return new Lookup(thumbnailRepository.findByMediaId(media.getId()).orElse(null), present);
+            })
+            .fx(lookup -> {
+                if (fullImageView.getImage() == null) {
+                    thumbnailImageView.setImage(loadThumbnailImage(lookup.thumbnail()));
+                }
+                if (!lookup.present()) {
+                    fileNotFoundPathLabel.setText("File not found on disk\n"
+                            + (absolutePath != null ? absolutePath : "(path unknown)"));
+                    fileNotFoundPathLabel.setVisible(true);
+                }
+            })
+            .run();
+    }
+
+    private record Lookup(ThumbnailRecord thumbnail, boolean present) {}
+
+    private boolean isCurrent(Media media) {
+        return currentIndex < slideshowMedia.size() && slideshowMedia.get(currentIndex) == media;
+    }
+
+    private void showOriginal(Media media, Image original, boolean fade) {
+        fullImageView.setImage(original);
+        if (media.isPhoto()) {
+            rotateIfNeeded(media.photo()
+                                .getOrientation());
+        }
+        if (fade) {
+            crossFadeToFull();
+        } else {
+            thumbnailImageView.setOpacity(0.0);
+            fullImageView.setOpacity(1.0);
+        }
+        runOnFxThread(() -> rootPane.requestFocus());
+        preloadNeighbours();
+    }
+
+    private void preloadNeighbours() {
+        for (int index : new int[]{currentIndex + 1, currentIndex - 1}) {
+            if (index >= 0 && index < slideshowMedia.size()) {
+                Media media = slideshowMedia.get(index);
+                if (media.isPhoto() && media.getAbsolutePath() != null) {
+                    images.screenSize(media);
+                }
+            }
+        }
+    }
+
+    /** Zooming in needs all the pixels; swaps them in once they are decoded. */
+    private void loadFullSize() {
+        Media media = slideshowMedia.get(currentIndex);
+        if (fullSizeRequested || fullImageView.getImage() == null || !images.isReduced(media)) {
+            return;
+        }
+        fullSizeRequested = true;
+        Image full = images.fullSize(media);
+        full.progressProperty()
+            .addListener((obs, oldVal, newVal) -> {
+                if (newVal.doubleValue() >= 1.0 && !full.isError() && isCurrent(media)) {
+                    fullImageView.setImage(full);
+                }
+            });
     }
 
     /**
@@ -253,14 +303,21 @@ public class SlideshowController implements Initializable {
     }
 
     private void crossFadeToFull() {
-        FadeTransition fadeOut = new FadeTransition(Duration.millis(250), thumbnailImageView);
+        fadeOut = new FadeTransition(Duration.millis(250), thumbnailImageView);
         fadeOut.setToValue(0.0);
 
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(250), fullImageView);
+        fadeIn = new FadeTransition(Duration.millis(250), fullImageView);
         fadeIn.setToValue(1.0);
 
         fadeOut.play();
         fadeIn.play();
+    }
+
+    private void stopFades() {
+        if (fadeOut != null) {
+            fadeOut.stop();
+            fadeIn.stop();
+        }
     }
 
     private void navigate(int delta) {
@@ -298,6 +355,9 @@ public class SlideshowController implements Initializable {
 
             zoomFactor = newZoom;
             applyTransform(true);
+            if (zoomFactor > 1.0) {
+                loadFullSize();
+            }
             log.info("zoom={} tx={} ty={}", zoomFactor, translateX, translateY);
             e.consume();
         });

@@ -73,16 +73,8 @@
             <BorderPane fx:id="refinedGridBorderPane" managed="false" maxHeight="1.7976931348623157E308"
                         maxWidth="1.7976931348623157E308" visible="false"/>
 
-            <ScrollPane fx:id="unrefinedScrollPane" fitToWidth="true" maxHeight="1.7976931348623157E308"
-                        maxWidth="1.7976931348623157E308">
-                <content>
-                    <VBox fx:id="unrefinedSectionsBox" spacing="14.0">
-                        <padding>
-                            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0"/>
-                        </padding>
-                    </VBox>
-                </content>
-            </ScrollPane>
+            <StackPane fx:id="unrefinedPane" maxHeight="1.7976931348623157E308"
+                       maxWidth="1.7976931348623157E308"/>
 
         </StackPane>
     </center>

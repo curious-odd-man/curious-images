@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.domain.dedupe;
 
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
+import com.github.curiousoddman.curious_images.domain.library.FolderPruner;
+import com.github.curiousoddman.curious_images.domain.library.MediaRecordRemover;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.DuplicateGroup;
 import com.github.curiousoddman.curious_images.model.FolderDuplicatePair;
@@ -7,10 +10,8 @@ import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.MediaWithThumbnail;
 import com.github.curiousoddman.curious_images.model.PhotoFailure;
 import com.github.curiousoddman.curious_images.persistence.DuplicateGroupRepository;
-import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
 
 import java.awt.*;
@@ -22,25 +23,22 @@ import java.util.Set;
 /**
  * Resolves a duplicate group from the Duplicates tab: for each media being dropped, moves its
  * file to the OS recycle bin via {@link Desktop#moveToTrash(File)} and — only if that succeeds —
- * deletes its {@code DUPLICATE_GROUP_MEMBER}, {@code THUMBNAIL}, and {@code MEDIA} (cascading to
- * {@code PHOTO}/{@code VIDEO}) rows in one transaction. A file that can't be trashed (locked,
- * already missing, unsupported platform) is reported back as a failure and its DB rows are left
- * untouched, so the DB never points at a file that's been silently lost track of.
+ * forgets it completely through {@link MediaRecordRemover} (database rows, cached thumbnails,
+ * search index entries, and groups left with fewer than 2 members). A file that can't be trashed
+ * (locked, unsupported platform) is reported back as a failure and stays in the library, so the DB
+ * never loses track of a file that is still there.
  * <p>
  * Works identically for photos and videos (implementation plan §6 groups are exact-hash matches
- * within a single media type, but nothing about trash-then-delete is type-specific) — everything
- * here only ever needs a media's id and absolute path.
- * <p>
- * Once at least one media from a group is removed, the group is re-checked: if fewer than 2
- * members remain it's no longer a meaningful duplicate set, so the group itself is deleted too.
+ * within a single media type, but nothing about trash-then-delete is type-specific).
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DuplicateResolutionService {
-    private final DSLContext               dsl;
-    private final MediaRepository          mediaRepository;
     private final DuplicateGroupRepository duplicateGroupRepository;
+    private final MediaRecordRemover       mediaRecordRemover;
+    private final FolderPruner             folderPruner;
+    private final MissingMediaService      missingMediaService;
 
     /**
      * @param groupId      the group these photos belong to
@@ -53,55 +51,51 @@ public class DuplicateResolutionService {
             duplicateGroupRepository.markGroupResolved(groupId);
             return new Result(List.of(), List.of());
         }
-        List<Long>         deletedPhotoIds = new ArrayList<>();
-        List<PhotoFailure> failures        = new ArrayList<>();
+        List<Media>        trashed  = new ArrayList<>();
+        List<PhotoFailure> failures = new ArrayList<>();
+        trash(photosToDrop, trashed, failures);
+        return new Result(forget(trashed), failures);
+    }
 
+    private void trash(List<Media> photos, List<Media> trashed, List<PhotoFailure> failures) {
         boolean trashSupported = Desktop.isDesktopSupported()
                 && Desktop.getDesktop()
                           .isSupported(Desktop.Action.MOVE_TO_TRASH);
-        if (!trashSupported) {
-            for (Media photo : photosToDrop) {
+        for (Media photo : photos) {
+            if (!trashSupported) {
                 failures.add(new PhotoFailure(photo, "Recycle bin is not supported on this system"));
+                continue;
             }
-            return new Result(deletedPhotoIds, failures);
-        }
-        Desktop desktop = Desktop.getDesktop();
-
-        for (Media photo : photosToDrop) {
-            File    file = new File(photo.getAbsolutePath());
-            boolean trashed;
+            File file = new File(photo.getAbsolutePath());
             try {
                 // A file that's already gone (e.g. removed outside the app) is treated as
                 // already-trashed rather than a failure, so the stale DB rows still get cleaned up.
-                trashed = !file.isFile() || desktop.moveToTrash(file);
+                if (!file.isFile() || Desktop.getDesktop().moveToTrash(file)) {
+                    trashed.add(photo);
+                } else {
+                    failures.add(new PhotoFailure(photo, "The OS declined to move the file to the recycle bin"));
+                }
             } catch (Exception e) {
                 log.warn("Failed to move {} to the recycle bin", photo.getAbsolutePath(), e);
                 failures.add(new PhotoFailure(photo, e.getMessage() == null ? e.toString() : e.getMessage()));
-                continue;
             }
-            if (!trashed) {
-                failures.add(new PhotoFailure(photo, "The OS declined to move the file to the recycle bin"));
-                continue;
-            }
-
-            dsl.transaction(cfg -> {
-                DSLContext ctx = cfg.dsl();
-                duplicateGroupRepository.deleteMember(ctx, groupId, photo.getId());
-                mediaRepository.deleteById(ctx, photo.getId());
-            });
-            deletedPhotoIds.add(photo.getId());
         }
+    }
 
-        if (!deletedPhotoIds.isEmpty()) {
-            dsl.transaction(cfg -> {
-                DSLContext ctx = cfg.dsl();
-                if (duplicateGroupRepository.countMembers(ctx, groupId) < 2) {
-                    duplicateGroupRepository.deleteGroupCascade(ctx, groupId);
-                }
-            });
+    private List<Long> forget(List<Media> trashed) {
+        if (trashed.isEmpty()) {
+            return List.of();
         }
-
-        return new Result(deletedPhotoIds, failures);
+        List<Long> ids = trashed.stream()
+                                .map(Media::getId)
+                                .toList();
+        mediaRecordRemover.remove(ids);
+        folderPruner.prune(trashed.stream()
+                                  .map(Media::getFolderId)
+                                  .distinct()
+                                  .toList());
+        missingMediaService.reload();
+        return ids;
     }
 
     /**
@@ -125,8 +119,8 @@ public class DuplicateResolutionService {
     public FolderPairResult resolveFolderPair(FolderDuplicatePair pair,
                                               DupResolveStrategy strategy,
                                               Set<Long> keptFolderIds) {
-        List<Long>         deletedPhotoIds = new ArrayList<>();
-        List<PhotoFailure> failures        = new ArrayList<>();
+        List<Media>        trashed  = new ArrayList<>();
+        List<PhotoFailure> failures = new ArrayList<>();
 
         for (DuplicateGroup group : pair.groups()) {
             if (strategy == DupResolveStrategy.KEEP_ALL) {
@@ -138,12 +132,10 @@ public class DuplicateResolutionService {
                                       .map(MediaWithThumbnail::media)
                                       .filter(p -> !keptFolderIds.contains(p.getFolderId()))
                                       .toList();
-            Result result = resolve(group.groupId(), toDrop, strategy);
-            deletedPhotoIds.addAll(result.deletedPhotoIds());
-            failures.addAll(result.failures());
+            trash(toDrop, trashed, failures);
         }
 
-        return new FolderPairResult(deletedPhotoIds, failures);
+        return new FolderPairResult(forget(trashed), failures);
     }
 
     public record Result(List<Long> deletedPhotoIds, List<PhotoFailure> failures) {

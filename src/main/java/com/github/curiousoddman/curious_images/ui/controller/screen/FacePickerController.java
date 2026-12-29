@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.ui.nodes.sections.SectionedTileView;
+import javafx.scene.layout.StackPane;
+import java.util.HashMap;
 import org.kordamp.ikonli.javafx.FontIcon;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ClusterRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
@@ -17,7 +20,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -28,14 +30,10 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextInputDialog;
-import javafx.scene.control.TitledPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +71,7 @@ public class FacePickerController implements Initializable {
     private final ApplicationEventPublisher eventPublisher;
 
     @FXML
-    public VBox   faceSectionsBox;
+    public StackPane facesPane;
     @FXML
     public Button moveSelectedMenuButton;
     @FXML
@@ -100,10 +98,11 @@ public class FacePickerController implements Initializable {
     private long       currentPersonId;
     private boolean    correctionsHappened;
 
-    private final Map<Long, FacePickerCellController> cellsById          = new LinkedHashMap<>();
-    private final Map<Long, Long>                     clusterKeyByFaceId = new LinkedHashMap<>();
-    private final Map<Long, TitledPane>               sectionsByKey      = new LinkedHashMap<>();
-    private final Set<Long>                           selectedIds        = new LinkedHashSet<>();
+    private final Map<Long, FacePickerCellController> cellsById     = new HashMap<>(); // on screen only
+    private final Map<Long, List<FaceRecord>>         facesByKey    = new LinkedHashMap<>();
+    private final Set<Long>                           selectedIds   = new LinkedHashSet<>();
+    private       SectionedTileView<FaceRecord>       sectionsView;
+    private       Long                                coverFaceId;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -112,6 +111,9 @@ public class FacePickerController implements Initializable {
         if (moveSelectedMenuButton != null) {
             moveSelectedMenuButton.setDisable(true);
         }
+        sectionsView = new SectionedTileView<>(120, FaceTile::new);
+        facesPane.getChildren()
+                 .add(sectionsView);
         updateSelectionLabel();
     }
 
@@ -134,81 +136,70 @@ public class FacePickerController implements Initializable {
     public void init(List<FaceRecord> faces, Long currentCoverFaceId, long currentPersonId) {
         this.currentPersonId = currentPersonId;
         this.correctionsHappened = false;
+        coverFaceId = currentCoverFaceId;
         cellsById.clear();
-        clusterKeyByFaceId.clear();
-        sectionsByKey.clear();
+        facesByKey.clear();
         selectedIds.clear();
-        faceSectionsBox.getChildren()
-                       .clear();
 
-        Map<Long, List<FaceRecord>> byCluster = new LinkedHashMap<>();
         for (FaceRecord face : faces) {
             long key = face.getClusterId() == null ? UNCLUSTERED_KEY : face.getClusterId();
-            byCluster.computeIfAbsent(key, k -> new ArrayList<>())
-                     .add(face);
+            facesByKey.computeIfAbsent(key, k -> new ArrayList<>())
+                      .add(face);
         }
-
-        List<Long> orderedKeys = byCluster.keySet()
-                                          .stream()
-                                          .sorted(Comparator.comparingLong(k -> k == UNCLUSTERED_KEY ? Long.MAX_VALUE : k))
-                                          .toList();
-
-        for (Long key : orderedKeys) {
-            List<FaceRecord> sectionFaces = byCluster.get(key);
-            String title = key == UNCLUSTERED_KEY
-                    ? "Unclustered (" + sectionFaces.size() + ")"
-                    : "Prototype #" + key + " (" + sectionFaces.size() + " face" + (sectionFaces.size() == 1 ? "" : "s") + ")";
-
-            FlowPane   sectionFlow = new FlowPane(8, 8);
-            TitledPane section     = new TitledPane(title, sectionFlow);
-            section.setAnimated(false);
-            section.setMaxWidth(Double.MAX_VALUE);
-            faceSectionsBox.getChildren()
-                           .add(section);
-            sectionsByKey.put(key, section);
-
-            for (FaceRecord face : sectionFaces) {
-                addCell(face, currentCoverFaceId != null && currentCoverFaceId.equals(face.getId()), sectionFlow, key);
-            }
-        }
+        showSections();
         updateSelectionLabel();
     }
 
-    private void addCell(FaceRecord face, boolean isCover, FlowPane targetFlow, long clusterKey) {
-        LoadedFxml<FacePickerCellController> loaded = fxmlLoader.load(FxmlView.FACE_PICKER_CELL, null);
-        FacePickerCellController             cell   = loaded.controller();
-        cell.bind(face, isCover, this::onFaceChosen, this::onToggleSelect, this::onContextMenuRequested);
-        cellsById.put(face.getId(), cell);
-        clusterKeyByFaceId.put(face.getId(), clusterKey);
-        targetFlow.getChildren()
-                  .add(loaded.parent());
+    private void showSections() {
+        sectionsView.setSections(facesByKey.keySet()
+                                           .stream()
+                                           .sorted(Comparator.comparingLong(k -> k == UNCLUSTERED_KEY ? Long.MAX_VALUE : k))
+                                           .map(key -> {
+                                               List<FaceRecord> faces = facesByKey.get(key);
+                                               String title = key == UNCLUSTERED_KEY
+                                                       ? "Unclustered (" + faces.size() + ")"
+                                                       : "Prototype #" + key + " (" + faces.size() + " face" + (faces.size() == 1 ? "" : "s") + ")";
+                                               return new SectionedTileView.Section<FaceRecord>(key, title, null, List.copyOf(faces));
+                                           })
+                                           .toList());
+    }
+
+    /** One reusable face of the grid. */
+    private class FaceTile implements SectionedTileView.Tile<FaceRecord> {
+        private final LoadedFxml<FacePickerCellController> loaded = fxmlLoader.load(FxmlView.FACE_PICKER_CELL, null);
+
+        @Override
+        public Node node() {
+            return loaded.parent();
+        }
+
+        @Override
+        public void show(FaceRecord face) {
+            FacePickerCellController cell = loaded.controller();
+            cell.bind(face, coverFaceId != null && coverFaceId.equals(face.getId()),
+                    FacePickerController.this::onFaceChosen,
+                    FacePickerController.this::onToggleSelect,
+                    FacePickerController.this::onContextMenuRequested);
+            cell.setSelected(selectedIds.contains(face.getId()));
+            cellsById.put(face.getId(), cell);
+        }
+
+        @Override
+        public void hide(FaceRecord face) {
+            cellsById.remove(face.getId(), loaded.controller());
+        }
     }
 
     /**
-     * Removes one face's cell from whichever section it's in. If that empties the section
-     * entirely, the section (its header and now-empty {@link FlowPane}) is removed too, so a
-     * fully-moved-away prototype doesn't linger as an empty collapsed group.
+     * Removes one face, and its section if that was the last one, so a fully-moved-away
+     * prototype doesn't linger as an empty group. Call {@link #showSections} afterwards.
      */
-    private void removeCell(long faceId) {
-        FacePickerCellController cell = cellsById.remove(faceId);
+    private void removeFace(long faceId) {
         selectedIds.remove(faceId);
-        Long clusterKey = clusterKeyByFaceId.remove(faceId);
-        if (cell == null) {
-            return;
-        }
-        Parent parent = cell.cellRoot.getParent();
-        if (parent instanceof Pane pane) {
-            pane.getChildren()
-                .remove(cell.cellRoot);
-            if (pane.getChildren()
-                    .isEmpty() && clusterKey != null) {
-                TitledPane section = sectionsByKey.remove(clusterKey);
-                if (section != null) {
-                    faceSectionsBox.getChildren()
-                                   .remove(section);
-                }
-            }
-        }
+        facesByKey.values()
+                  .forEach(faces -> faces.removeIf(face -> face.getId() == faceId));
+        facesByKey.values()
+                  .removeIf(List::isEmpty);
     }
 
     private void onFaceChosen(FaceRecord face) {
@@ -218,14 +209,13 @@ public class FacePickerController implements Initializable {
 
     private void onToggleSelect(FaceRecord face) {
         long id = face.getId();
-        if (selectedIds.contains(id)) {
-            selectedIds.remove(id);
-            cellsById.get(id)
-                     .setSelected(false);
-        } else {
+        boolean selected = !selectedIds.remove(id);
+        if (selected) {
             selectedIds.add(id);
-            cellsById.get(id)
-                     .setSelected(true);
+        }
+        FacePickerCellController cell = cellsById.get(id);
+        if (cell != null) {
+            cell.setSelected(selected);
         }
         updateSelectionLabel();
     }
@@ -301,7 +291,8 @@ public class FacePickerController implements Initializable {
                                    .ifPresent(orphaned::add);
         }
         correctionsHappened = true;
-        targetIds.forEach(this::removeCell);
+        targetIds.forEach(this::removeFace);
+        showSections();
         updateSelectionLabel();
         handleOrphanedPersons(orphaned);
     }
@@ -498,7 +489,8 @@ public class FacePickerController implements Initializable {
         Set<Long> orphaned = personCorrectionService.reassignFacesToExistingPerson(
                 targetIds, targetPersonId, destinationClusterId);
         correctionsHappened = true;
-        targetIds.forEach(this::removeCell);
+        targetIds.forEach(this::removeFace);
+        showSections();
         updateSelectionLabel();
         handleOrphanedPersons(orphaned);
     }
@@ -515,7 +507,8 @@ public class FacePickerController implements Initializable {
         Set<Long> orphaned = personCorrectionService.reassignFacesToNewPerson(targetIds, name.get()
                                                                                              .trim());
         correctionsHappened = true;
-        targetIds.forEach(this::removeCell);
+        targetIds.forEach(this::removeFace);
+        showSections();
         updateSelectionLabel();
         handleOrphanedPersons(orphaned);
     }

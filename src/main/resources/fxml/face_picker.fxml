@@ -25,11 +25,7 @@
     </top>
 
     <center>
-        <ScrollPane fitToWidth="true" styleClass="transparent-background" BorderPane.alignment="CENTER">
-            <VBox fx:id="faceSectionsBox" spacing="12.0">
-                <padding><Insets bottom="12.0" left="12.0" right="12.0" top="4.0" /></padding>
-            </VBox>
-        </ScrollPane>
+        <StackPane fx:id="facesPane" BorderPane.alignment="CENTER"/>
     </center>
 
     <bottom>

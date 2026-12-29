@@ -12,12 +12,16 @@ import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.SearcherManager;
+import org.apache.lucene.search.Query;
+import org.apache.lucene.search.TermInSetQuery;
 import org.apache.lucene.search.TopDocs;
+import org.apache.lucene.util.BytesRef;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -90,10 +94,29 @@ public class ClipVectorIndex {
      * common case without materially changing recall.
      */
     public List<Long> search(float[] queryVec, int k) throws IOException {
+        return search(queryVec, k, (Query) null);
+    }
+
+    /**
+     * Like {@link #search(float[], int)}, but ranks only the media in {@code mediaIds}. The
+     * restriction is applied inside the vector search, so a match is found however far down the
+     * whole library it would rank.
+     */
+    public List<Long> search(float[] queryVec, int k, Collection<Long> mediaIds) throws IOException {
+        if (mediaIds.isEmpty()) {
+            return List.of();
+        }
+        List<BytesRef> terms = mediaIds.stream()
+                                       .map(id -> new BytesRef(String.valueOf(id)))
+                                       .toList();
+        return search(queryVec, k, new TermInSetQuery("photo_id", terms));
+    }
+
+    private List<Long> search(float[] queryVec, int k, Query filter) throws IOException {
         IndexSearcher searcher = clipSearcherManager.acquire();
         try {
             int     overFetch = Math.max(k * 4, k + 20);
-            TopDocs hits      = searcher.search(new KnnFloatVectorQuery("clip_vec", queryVec, overFetch), overFetch);
+            TopDocs hits      = searcher.search(new KnnFloatVectorQuery("clip_vec", queryVec, overFetch, filter), overFetch);
 
             LinkedHashSet<Long> distinctMediaIds = new LinkedHashSet<>(k * 2);
             for (ScoreDoc scoreDoc : hits.scoreDocs) {

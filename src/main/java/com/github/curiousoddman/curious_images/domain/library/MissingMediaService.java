@@ -29,6 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @RequiredArgsConstructor
 public class MissingMediaService {
+    /**
+     * Above this many changed folders, one pass over the library is cheaper than checking each.
+     */
+    private static final int MAX_FOLDERS_TO_CHECK_ONE_BY_ONE = 20;
+
     private final MissingMediaRepository    missingRepository;
     private final LibraryFileRepository     fileRepository;
     private final FolderTree                folderTree;
@@ -115,12 +120,48 @@ public class MissingMediaService {
                 missingRepository.clearMissing(back);
                 missing.addAll(gone);
                 back.forEach(missing::remove);
-                recomputeFolders();
+                List<Long> changedIds = new ArrayList<>(gone);
+                changedIds.addAll(back);
+                updateFolders(changedIds);
             }
         }
         if (changed) {
             eventPublisher.publishEvent(new MissingStateChangedEvent(this));
         }
+    }
+
+    /**
+     * Only the folders of the changed files, and those above them, can change their answer.
+     */
+    private void updateFolders(List<Long> changedMediaIds) {
+        if (missing.isEmpty()) {
+            missingFolders = Set.of();
+            return;
+        }
+        Set<Long> changedFolders = missingRepository.findFoldersOf(changedMediaIds);
+        if (changedFolders.size() > MAX_FOLDERS_TO_CHECK_ONE_BY_ONE) {
+            recomputeFolders();
+            return;
+        }
+        FolderTree.Snapshot snapshot = folderTree.load();
+        Set<Long>           result   = new HashSet<>(missingFolders);
+        Set<Long>           checked  = new HashSet<>();
+        for (Long folderId : changedFolders) {
+            boolean presentBelow = false;
+            for (Long id : selfAndAncestors(snapshot, folderId)) {
+                if (!checked.add(id)) {
+                    break;
+                }
+                // A file that is still there is also below every folder further up
+                presentBelow = presentBelow || missingRepository.hasPresentMedia(snapshot.subtree(id));
+                if (presentBelow) {
+                    result.remove(id);
+                } else {
+                    result.add(id);
+                }
+            }
+        }
+        missingFolders = Set.copyOf(result);
     }
 
     private void recomputeFolders() {
@@ -129,28 +170,24 @@ public class MissingMediaService {
             return;
         }
         FolderTree.Snapshot snapshot = folderTree.load();
-        // folder id -> {media below it, missing media below it}
-        Map<Long, int[]> counts = new HashMap<>();
-        for (MediaFile file : fileRepository.findAll()) {
-            Long id = file.folderId();
-            while (id != null && snapshot.folders()
-                                         .containsKey(id)) {
-                int[] c = counts.computeIfAbsent(id, k -> new int[2]);
-                c[0]++;
-                if (missing.contains(file.id())) {
-                    c[1]++;
-                }
-                id = snapshot.folders()
-                             .get(id)
-                             .parentId();
-            }
+        Set<Long>           result   = new HashSet<>();
+        for (Long folderId : missingRepository.findFoldersWithMissingMedia()) {
+            result.addAll(selfAndAncestors(snapshot, folderId));
         }
-        Set<Long> result = new HashSet<>();
-        counts.forEach((id, c) -> {
-            if (c[0] == c[1]) {
-                result.add(id);
-            }
-        });
+        for (Long folderId : missingRepository.findFoldersWithPresentMedia()) {
+            result.removeAll(selfAndAncestors(snapshot, folderId));
+        }
         missingFolders = Set.copyOf(result);
+    }
+
+    private static List<Long> selfAndAncestors(FolderTree.Snapshot snapshot, Long folderId) {
+        List<Long> result = new ArrayList<>();
+        for (Long id = folderId; id != null && snapshot.folders()
+                                                       .containsKey(id); id = snapshot.folders()
+                                                                                      .get(id)
+                                                                                      .parentId()) {
+            result.add(id);
+        }
+        return result;
     }
 }
