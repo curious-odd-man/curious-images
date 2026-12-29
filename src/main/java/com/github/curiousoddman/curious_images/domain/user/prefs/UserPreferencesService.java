@@ -77,6 +77,20 @@ public class UserPreferencesService {
         dataAccess.setUserPref(UserPrefKey.ARTISTS_SPLIT_WIDTH, String.valueOf(dividerPositions[0]));
     }
 
+    /**
+     * The folder most recently scanned or added, or an empty string if there is none yet.
+     */
+    public String getLastLibraryFolder() {
+        return dataAccess.getUserPref(UserPrefKey.LAST_LIBRARY_FOLDER, "");
+    }
+
+    public void saveLastLibraryFolder(String folder) {
+        // The preference column holds 255 characters; a longer path is simply not remembered
+        if (folder.length() <= 255) {
+            dataAccess.setUserPref(UserPrefKey.LAST_LIBRARY_FOLDER, folder);
+        }
+    }
+
     public void saveLyricsFontSize(double size) {
         dataAccess.setUserPref(UserPrefKey.LYRICS_FONT_SIZE, String.valueOf(size));
     }

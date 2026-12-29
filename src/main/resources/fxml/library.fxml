@@ -129,21 +129,6 @@
                                       <FontIcon iconLiteral="bi-gear" iconSize="16"/>
                                   </graphic>
                               </MenuItem>
-                              <SeparatorMenuItem />
-                              <MenuItem mnemonicParsing="false" text="Close">
-                                  <graphic>
-                                      <FontIcon iconLiteral="bi-box-arrow-right" iconSize="16"/>
-                                  </graphic>
-                              </MenuItem>
-                          </items>
-                      </Menu>
-                      <Menu mnemonicParsing="false" text="Help">
-                          <items>
-                              <MenuItem mnemonicParsing="false" text="About">
-                                  <graphic>
-                                      <FontIcon iconLiteral="bi-info-circle" iconSize="16"/>
-                                  </graphic>
-                              </MenuItem>
                           </items>
                       </Menu>
                   </menus>

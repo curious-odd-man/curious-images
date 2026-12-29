@@ -19,7 +19,7 @@
                 <Tooltip text="Browse"/>
             </tooltip>
         </Button>
-        <Button layoutX="258.0" layoutY="105.0" mnemonicParsing="false" onAction="#onRescan" text="Scan">
+        <Button fx:id="scanButton" defaultButton="true" layoutX="258.0" layoutY="105.0" mnemonicParsing="false" onAction="#onRescan" text="Scan">
             <graphic>
                 <FontIcon iconLiteral="bi-arrow-repeat" iconSize="18"/>
             </graphic>

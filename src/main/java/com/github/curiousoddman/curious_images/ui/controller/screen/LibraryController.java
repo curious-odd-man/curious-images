@@ -19,7 +19,6 @@ import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.UiElement;
 import com.github.curiousoddman.curious_images.model.bundle.AddFilesBundle;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
-import com.github.curiousoddman.curious_images.model.bundle.RescanBundle;
 import com.github.curiousoddman.curious_images.persistence.AlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
@@ -407,7 +406,7 @@ public class LibraryController implements Initializable {
     @SneakyThrows
     public void onRescanMenuClicked(ActionEvent actionEvent) {
         Stage stage = new Stage();
-        Parent root = fxmlLoader.load(FxmlView.RE_SCAN_MODAL, new RescanBundle("D:\\Programming\\sample-data"))
+        Parent root = fxmlLoader.load(FxmlView.RE_SCAN_MODAL, null)
                                 .parent();
         Scene scene = new Scene(root);
         ThemeManager.register(scene);

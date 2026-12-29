@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
+import com.github.curiousoddman.curious_images.domain.user.prefs.UserPreferencesService;
 import com.github.curiousoddman.curious_images.model.AddFilesRequest;
 import com.github.curiousoddman.curious_images.model.bundle.AddFilesBundle;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
@@ -46,7 +47,8 @@ import java.util.ResourceBundle;
 @RequiredArgsConstructor
 public class AddFilesController implements Initializable {
 
-    private final JobManager jobManager;
+    private final JobManager             jobManager;
+    private final UserPreferencesService userPreferencesService;
 
     // ── FXML nodes ────────────────────────────────────────────────────────────
 
@@ -104,6 +106,10 @@ public class AddFilesController implements Initializable {
     public void onBrowseSource() {
         DirectoryChooser chooser = new DirectoryChooser();
         chooser.setTitle("Select folder to import");
+        File last = new File(userPreferencesService.getLastLibraryFolder());
+        if (last.isDirectory()) {
+            chooser.setInitialDirectory(last);
+        }
         File chosen = chooser.showDialog(sourcePathsList.getScene()
                                                         .getWindow());
         if (chosen != null) {
@@ -178,6 +184,10 @@ public class AddFilesController implements Initializable {
                             + "Please wait for it to finish before adding more files.");
             return;
         }
+        sourcePaths.stream()
+                   .filter(path -> new File(path).isDirectory())
+                   .reduce((first, second) -> second)
+                   .ifPresent(userPreferencesService::saveLastLibraryFolder);
 
         close();
     }

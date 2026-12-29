@@ -17,6 +17,7 @@ public enum UserPrefKey {
 
     // ── UI layout ───────────────────────────────────────────────────────────
     ARTISTS_SPLIT_WIDTH("ui.split.width"),        // divider position (px)
+    LAST_LIBRARY_FOLDER("library.last-folder"),
 
     // ── AI performance (live-appliable; see AiSettingsService) ─────────────────
     AI_EXECUTION_PROVIDER("ai.execution-provider"),
