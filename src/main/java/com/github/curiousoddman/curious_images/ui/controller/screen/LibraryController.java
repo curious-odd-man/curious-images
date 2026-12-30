@@ -180,6 +180,15 @@ public class LibraryController implements Initializable {
         libraryTreeView.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
             TreeItem<LibraryTreeNode> selected = libraryTreeView.getSelectionModel()
                                                                 .getSelectedItem();
+            if (e.getCode() == KeyCode.F2 && selected != null) {
+                libraryTreeView.lookupAll(".tree-cell")
+                               .stream()
+                               .filter(node -> node instanceof LibraryTreeCell cell && cell.getTreeItem() == selected)
+                               .findFirst()
+                               .ifPresent(node -> ((LibraryTreeCell) node).startRename());
+                e.consume();
+                return;
+            }
             if (e.getCode() == KeyCode.DELETE && selected != null && !(e.getTarget() instanceof TextInputControl)) {
                 treeActions.delete(selected);
                 e.consume();
@@ -382,10 +391,10 @@ public class LibraryController implements Initializable {
                 }
             })
             .bg(photoGridManager::createData)
-            .fx(gridController::populatePhotoGrid)
+            .fx(cells -> gridController.showSearchResults(cells, query))
             .onError(e -> {
-                log.error("Search failed for query '{}'", query, e);
-                gridController.displayError(e.getMessage());
+                gridController.displayError("Search failed");
+                Flow.reportFailure("Search for \"" + query + "\" failed", e);
             });
     }
 

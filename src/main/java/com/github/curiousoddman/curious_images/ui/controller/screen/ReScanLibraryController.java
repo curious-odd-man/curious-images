@@ -60,6 +60,12 @@ public class ReScanLibraryController implements Initializable {
     }
 
     @FXML
+    public void onCancel() {
+        ((Stage) path.getScene()
+                     .getWindow()).close();
+    }
+
+    @FXML
     public void onRescan(ActionEvent actionEvent) {
         String folder = path.getText()
                             .trim();

@@ -50,6 +50,7 @@ public class LocateMissingService {
     private final FolderPruner           pruner;
     private final MissingMediaService    missingService;
     private final TimeProvider           timeProvider;
+    private final FaceCarryOver          faceCarryOver;
 
     /**
      * @param searched    how many missing items were looked for
@@ -291,9 +292,10 @@ public class LocateMissingService {
 
     /**
      * The file is already in the library under a newer entry: that one stays. Album memberships
-     * move to it and the old entry is removed.
+     * and manual face assignments move to it and the old entry is removed.
      */
     private void merge(long oldId, long keptId) {
+        FaceCarryOver.Result faces = faceCarryOver.carryOver(oldId, keptId);
         dsl.transaction(cfg -> {
             DSLContext ctx = cfg.dsl();
             for (Long albumId : ctx.select(CUSTOM_ALBUM_PHOTO.CUSTOM_ALBUM_ID)
@@ -332,5 +334,6 @@ public class LocateMissingService {
                .execute();
         });
         remover.remove(List.of(oldId));
+        faceCarryOver.finish(faces);
     }
 }

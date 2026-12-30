@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.util.async.jobs;
 
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import java.util.function.Consumer;
 import java.util.Set;
 import java.nio.file.Path;
@@ -174,7 +175,13 @@ public class JobManager {
                 managed.job()
                        .run(eventPublisher);
             } catch (Throwable t) {
-                log.error("Background Job failed {}", t.getMessage(), t);
+                if (managed.job()
+                           .isInterruptRequested()) {
+                    log.warn("Cancelled job ended with an error", t);
+                } else {
+                    Flow.reportFailure(managed.descriptor()
+                                              .getName() + " failed", t);
+                }
             } finally {
                 synchronized (this) {
                     currentJob = null;

@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.nodes.sections;
 
+import javafx.scene.control.Tooltip;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -169,6 +170,7 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
         private Node header(Section<T> section) {
             Button arrow = new Button(collapsed.contains(section.key()) ? "▸" : "▾");
             arrow.setFocusTraversable(false);
+            arrow.setTooltip(new Tooltip(collapsed.contains(section.key()) ? "Expand" : "Collapse"));
             arrow.setOnAction(e -> toggle(section.key()));
             Label title = new Label(section.title());
             title.getStyleClass().add("bold-label");

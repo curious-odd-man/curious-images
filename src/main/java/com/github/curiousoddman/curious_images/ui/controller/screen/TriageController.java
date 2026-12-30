@@ -212,7 +212,7 @@ public class TriageController implements Initializable {
                 groupIndex = 0;
                 loadCurrentGroup();
             })
-            .run();
+            .report("Could not open triage");
     }
 
     private void loadCurrentGroup() {
@@ -253,7 +253,7 @@ public class TriageController implements Initializable {
                     renderGroup(loaded.rows(), loaded.dataById());
                 }
             })
-            .run();
+            .report("Could not load the group");
     }
 
     private record LoadedGroup(List<CustomAlbumPhotoRecord> rows, Map<Long, GridCellData> dataById) {}
@@ -468,6 +468,11 @@ public class TriageController implements Initializable {
     }
 
     private void onKeyPressed(KeyEvent event) {
+        if (event.getCode() == KeyCode.ESCAPE) {
+            onClose();
+            event.consume();
+            return;
+        }
         if (!viewerPane.isVisible()) {
             return;
         }
@@ -660,7 +665,7 @@ public class TriageController implements Initializable {
                 }
                 eventPublisher.publishEvent(new CustomAlbumUpdatedEvent(this, albumId));
             })
-            .run();
+            .report("Could not save the choice");
 
         if (newState == PhotoRefinementState.YES) {
             // Spec §5: once any photo in the group is marked Yes, the user *may* choose
@@ -697,7 +702,7 @@ public class TriageController implements Initializable {
                 }
             })
             .fx(this::advanceGroup)
-            .run();
+            .report("Could not save the choices");
     }
 
     private void advanceGroup() {

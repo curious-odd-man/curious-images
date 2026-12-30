@@ -55,7 +55,7 @@ public class PhotoGridManager {
             .cancelledBy(gridController.beginLoad())
             .bg(() -> createData(photos))
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(this::loadFailed);
     }
 
     public void clear() {
@@ -68,7 +68,7 @@ public class PhotoGridManager {
             .bg(() -> mediaRepository.findMediaByFolderId(folderId))
             .bg(this::createData)
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(this::loadFailed);
     }
 
     public void loadPhotosForTimeline(int year, Integer month, Integer day) {
@@ -77,7 +77,7 @@ public class PhotoGridManager {
             .bg(() -> mediaRepository.findByCaptureDate(year, month, day))
             .bg(this::createData)
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(this::loadFailed);
     }
 
     public void loadPhotosUndated() {
@@ -86,7 +86,7 @@ public class PhotoGridManager {
             .bg(mediaRepository::findMediaByNullCaptureDate)
             .bg(this::createData)
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(this::loadFailed);
     }
 
     public void loadPhotosForAlbum(long albumId) {
@@ -95,7 +95,12 @@ public class PhotoGridManager {
             .bg(() -> mediaRepository.findMediaInOrder(albumPhotoRepository.findPhotoIdsByAlbumId(albumId)))
             .bg(this::createData)
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(this::loadFailed);
+    }
+
+    private void loadFailed(Throwable e) {
+        gridController.displayError("Could not load these items");
+        Flow.reportFailure("Could not load the photos", e);
     }
 
     public List<GridCellData> createData(List<Media> photos) {

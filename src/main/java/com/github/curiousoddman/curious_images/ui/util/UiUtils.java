@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
@@ -67,7 +68,7 @@ public class UiUtils {
             stage.setMaximized(true);
             stage.show();
         } catch (Exception ex) {
-            log.error("Failed to open slideshow", ex);
+            Flow.reportFailure("Could not open the full-screen view", ex);
         }
     }
 

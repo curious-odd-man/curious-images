@@ -220,7 +220,7 @@ public class FolderDuplicatesController implements Initializable {
                       .selectedProperty()
                       .addListener((o, was, isNow) -> updateActionButtonsState());
             })
-            .run();
+            .report("Could not load the folder pair");
     }
 
     private record LoadedPairCells(FolderDuplicateCellController aCell, FolderDuplicateCellController bCell) {}

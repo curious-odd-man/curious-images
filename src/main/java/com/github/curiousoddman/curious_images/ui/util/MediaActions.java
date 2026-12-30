@@ -82,7 +82,7 @@ public class MediaActions {
                         eventPublisher.publishEvent(new MediaRemovedEvent(this, ids, context));
                     })
                     .fx(() -> run(onRemoved))
-                    .run();
+                    .report("Could not remove the items");
                 return;
             }
             if (answer != fromDisk) {
@@ -92,14 +92,14 @@ public class MediaActions {
         Flow.begin()
             .bg(() -> deletionService.plan(ids))
             .fx(plan -> confirmAndDelete(owner, plan, onRemoved))
-            .run();
+            .report("Could not prepare the deletion");
     }
 
     public void deleteFolder(Node owner, long folderId) {
         Flow.begin()
             .bg(() -> deletionService.planFolder(folderId))
             .fx(plan -> confirmAndDelete(owner, plan, null))
-            .run();
+            .report("Could not prepare the folder deletion");
     }
 
     private void confirmAndDelete(Node owner, MediaDeletionService.Plan plan, Runnable onRemoved) {
@@ -222,9 +222,9 @@ public class MediaActions {
                         eventPublisher.publishEvent(new MediaRemovedEvent(this, outcome.removedIds(), null));
                     })
                     .fx(() -> run(onRemoved))
-                    .run();
+                    .report("Could not delete from the library");
             })
-            .run();
+            .report("Could not delete from the library");
     }
 
     public void locate(Node owner, Set<Long> mediaIds, Runnable onFound) {
@@ -261,7 +261,7 @@ public class MediaActions {
             text.append("\n\n")
                 .append(outcome.merged())
                 .append(" were already in the library at their new place. The newer entry was kept and "
-                        + "album memberships were moved to it.");
+                        + "album memberships and manual face assignments were moved to it.");
         }
         if (outcome.addedFolder() != null) {
             text.append("\n\nThis folder was added to your library:\n")
@@ -291,7 +291,7 @@ public class MediaActions {
                 return ids;
             })
             .fx(action::accept)
-            .run();
+            .report("Could not list the missing files");
     }
 
     public void deleteAlbum(Node owner, long albumId, String name) {
@@ -307,7 +307,7 @@ public class MediaActions {
                 eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
                         new TreeViewUpdatePayload.CustomAlbumDelete(albumId)));
             })
-            .run();
+            .report("Could not delete the album");
     }
 
     /**

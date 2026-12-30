@@ -25,11 +25,15 @@
                 <ImageView fx:id="imageView" managed="false" preserveRatio="true" visible="false" />
                 <Label fx:id="missingBadge" managed="false" mouseTransparent="true" text="File missing" visible="false" style="-fx-background-color: #c62828; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 2 8 2 8; -fx-background-radius: 3;" />
                 <MediaView fx:id="hoverMediaView" managed="false" visible="false" />
-                <FontIcon fx:id="videoPlayOverlay" styleClass="icon-overlay" iconLiteral="bi-play-circle-fill" iconSize="28" managed="false" mouseTransparent="true" visible="false" StackPane.alignment="BOTTOM_RIGHT">
+                <!-- Play, plus "leaves the app": videos open in the system player -->
+                <HBox fx:id="videoPlayOverlay" spacing="4.0" alignment="CENTER" maxWidth="-Infinity" maxHeight="-Infinity"
+                      managed="false" mouseTransparent="true" visible="false" StackPane.alignment="BOTTOM_RIGHT">
+                    <FontIcon styleClass="icon-overlay" iconLiteral="bi-play-circle-fill" iconSize="28"/>
+                    <FontIcon styleClass="icon-overlay" iconLiteral="bi-box-arrow-up-right" iconSize="16"/>
                     <StackPane.margin>
                         <Insets bottom="4.0" right="4.0" />
                     </StackPane.margin>
-                </FontIcon>
+                </HBox>
                 <FontIcon fx:id="selectionCheckIcon" styleClass="icon-selection" iconLiteral="bi-check-circle-fill" iconSize="22" managed="false" mouseTransparent="true" visible="false" StackPane.alignment="TOP_LEFT">
                     <StackPane.margin>
                         <Insets left="4.0" top="4.0" />
@@ -85,6 +89,7 @@
 
                 <FontIcon fx:id="duplicateIcon" styleClass="icon-duplicate" iconLiteral="bi-front" iconSize="18" />
                 <Button onAction="#onShowInfo" styleClass="icon-button">
+                    <tooltip><Tooltip text="Show details"/></tooltip>
                     <graphic>
                         <FontIcon fx:id="showInfoIcon" styleClass="icon-muted" iconLiteral="bi-info-circle-fill" iconSize="18" />
                     </graphic>

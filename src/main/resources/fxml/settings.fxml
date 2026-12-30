@@ -199,6 +199,6 @@
 
     <!-- ── Buttons ────────────────────────────────────────────────────────── -->
     <HBox alignment="CENTER_RIGHT" spacing="8.0">
-        <Button text="Done" onAction="#onClose" defaultButton="true" mnemonicParsing="false" styleClass="bold-label"/>
+        <Button text="Done" onAction="#onClose" defaultButton="true" cancelButton="true" mnemonicParsing="false" styleClass="bold-label"/>
     </HBox>
 </VBox>

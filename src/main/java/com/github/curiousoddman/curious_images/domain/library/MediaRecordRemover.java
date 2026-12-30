@@ -96,6 +96,24 @@ public class MediaRecordRemover {
     }
 
     /**
+     * Removes single faces, leaving their media in place.
+     */
+    public void removeFaces(Collection<Long> faceIds) {
+        if (faceIds.isEmpty()) {
+            return;
+        }
+        List<String> cacheFiles = dsl.select(FACE.THUMBNAIL_ABSOLUTE_PATH)
+                                     .from(FACE)
+                                     .where(FACE.ID.in(faceIds))
+                                     .fetch(FACE.THUMBNAIL_ABSOLUTE_PATH);
+        dsl.deleteFrom(FACE)
+           .where(FACE.ID.in(faceIds))
+           .execute();
+        cacheFiles.forEach(this::deleteCacheFile);
+        removeFromIndexes(List.of(), new ArrayList<>(faceIds));
+    }
+
+    /**
      * Only ever deletes inside the thumbnail cache, whatever the database says.
      */
     public void deleteCacheFile(String cacheFile) {

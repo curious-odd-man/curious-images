@@ -62,7 +62,7 @@
             <FontIcon iconLiteral="bi-x" iconSize="20"/>
         </graphic>
         <tooltip>
-            <Tooltip text="Close"/>
+            <Tooltip text="Close (Esc)"/>
         </tooltip>
         <StackPane.margin>
             <Insets right="12.0" top="12.0" />
@@ -75,7 +75,7 @@
             <FontIcon iconLiteral="bi-chevron-left" iconSize="28"/>
         </graphic>
         <tooltip>
-            <Tooltip text="Previous"/>
+            <Tooltip text="Previous (←)"/>
         </tooltip>
         <StackPane.margin>
             <Insets left="12.0" />
@@ -88,7 +88,7 @@
             <FontIcon iconLiteral="bi-chevron-right" iconSize="28"/>
         </graphic>
         <tooltip>
-            <Tooltip text="Next"/>
+            <Tooltip text="Next (→)"/>
         </tooltip>
         <StackPane.margin>
             <Insets right="12.0" />

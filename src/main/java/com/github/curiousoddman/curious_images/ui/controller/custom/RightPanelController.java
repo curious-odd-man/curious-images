@@ -248,7 +248,7 @@ public class RightPanelController implements Initializable {
                                Rotate rotate = Rotate.of(degrees);
                                Flow.begin()
                                    .bg(() -> mediaRotationService.rotateAbsolute(mediaId, rotate))
-                                   .run();
+                                   .report("Could not set the rotation");
                                orientationLabel.setText("Rotate " + degrees + "°");
                            });
     }
@@ -264,7 +264,7 @@ public class RightPanelController implements Initializable {
                            .ifPresent(dateTime -> {
                                Flow.begin()
                                    .bg(() -> metadataEditService.setCaptureDate(mediaId, dateTime))
-                                   .run();
+                                   .report("Could not set the capture date");
                                captureDateLabel.setText(dateTime.toString());
                                captureDateSourceLabel.setText("MANUAL_EDIT");
                            });

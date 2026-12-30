@@ -1,5 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
+import javafx.application.Platform;
+import com.github.curiousoddman.curious_images.event.payload.ActionFailed;
 import com.github.curiousoddman.curious_images.event.model.UserNotificationEvent;
 import com.github.curiousoddman.curious_images.event.payload.NotificationLevel;
 import com.github.curiousoddman.curious_images.event.payload.UserNotificationPayload;
@@ -58,8 +60,12 @@ public class NotificationsService {
             return;
         }
 
+        showPopup();
+    }
+
+    private void showPopup() {
         popup.getContent()
-             .add(buildPanel());
+             .setAll(buildPanel());
 
         // Position just below the button, left-aligned with it.
         Bounds bounds = notificationsMenu.localToScreen(notificationsMenu.getBoundsInLocal());
@@ -79,6 +85,12 @@ public class NotificationsService {
                             () -> {
                                 payloads.remove(payload);
                                 updateNotification();
+                                if (payloads.isEmpty()) {
+                                    popup.hide();
+                                } else {
+                                    popup.getContent()
+                                         .setAll(buildPanel());
+                                }
                             }
                     )
             );
@@ -90,9 +102,14 @@ public class NotificationsService {
 
     @EventListener
     public void onUserNotificationEvent(UserNotificationEvent event) {
-        payloads.add(event.getPayload());
-
-        updateNotification();
+        runOnFxThread(() -> {
+            payloads.add(event.getPayload());
+            updateNotification();
+            // A failed action is shown straight away; other notices wait behind the button
+            if (event.getPayload() instanceof ActionFailed && notificationsMenu.getScene() != null) {
+                Platform.runLater(this::showPopup);
+            }
+        });
     }
 
     private void updateNotification() {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.layout.*?>
 
 
@@ -12,6 +13,12 @@
     <center>
         <StackPane>
             <ListView fx:id="listView" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"/>
+            <ProgressIndicator fx:id="loadingIndicator" maxHeight="48.0" maxWidth="48.0" mouseTransparent="true"
+                               visible="false"/>
+            <VBox fx:id="messageBox" alignment="CENTER" mouseTransparent="true" spacing="12.0" visible="false">
+                <FontIcon fx:id="messageIcon" iconLiteral="bi-search" iconSize="48" styleClass="icon-muted"/>
+                <Label fx:id="messageLabel" textAlignment="CENTER" wrapText="true"/>
+            </VBox>
             <Pane mouseTransparent="true">
                 <Rectangle fx:id="selectionFrame" managed="false" visible="false"
                            fill="#2979ff33" stroke="#2979ff"/>

@@ -80,7 +80,7 @@
                         <FontIcon iconLiteral="bi-x" iconSize="16"/>
                     </graphic>
                     <tooltip>
-                        <Tooltip text="Close"/>
+                        <Tooltip text="Close (Esc)"/>
                     </tooltip>
                 </Button>
             </HBox>
@@ -115,7 +115,7 @@
                             <FontIcon iconLiteral="bi-chevron-left" iconSize="24"/>
                         </graphic>
                         <tooltip>
-                            <Tooltip text="Previous"/>
+                            <Tooltip text="Previous (←)"/>
                         </tooltip>
                     </Button>
                 </left>
@@ -129,7 +129,7 @@
                             <FontIcon iconLiteral="bi-chevron-right" iconSize="24"/>
                         </graphic>
                         <tooltip>
-                            <Tooltip text="Next"/>
+                            <Tooltip text="Next (→)"/>
                         </tooltip>
                     </Button>
                 </right>

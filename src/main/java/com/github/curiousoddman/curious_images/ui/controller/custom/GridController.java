@@ -1,5 +1,10 @@
 package com.github.curiousoddman.curious_images.ui.controller.custom;
 
+import org.kordamp.ikonli.javafx.FontIcon;
+import javafx.util.Duration;
+import javafx.scene.layout.VBox;
+import javafx.scene.control.ProgressIndicator;
+import javafx.animation.PauseTransition;
 import lombok.Getter;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.KeyEvent;
@@ -89,6 +94,19 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     public Label                  photoCountLabel;
     @FXML
     public Rectangle              selectionFrame;
+    @FXML
+    public ProgressIndicator      loadingIndicator;
+    @FXML
+    public VBox                   messageBox;
+    @FXML
+    public FontIcon               messageIcon;
+    @FXML
+    public Label                  messageLabel;
+
+    /**
+     * Loads quicker than this show no indicator, so the grid does not flicker.
+     */
+    private final PauseTransition loadingDelay = new PauseTransition(Duration.millis(150));
 
     private int lastColumns = -1;
 
@@ -98,11 +116,23 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     private final Set<Long> selectedMediaIds = new LinkedHashSet<>();
     private       Long      selectionAnchorId;
+    /**
+     * The photo the keyboard is on.
+     */
+    private       Long      cursorId;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         listView.setCellFactory(lv -> new PhotoRowCell(this, fxmlLoader, (GridCellResources) resources));
-        listView.setFocusTraversable(false);
+        listView.setFocusTraversable(true);
+        // A filter, so that the list's own row navigation does not also react
+        listView.addEventFilter(KeyEvent.KEY_PRESSED, this::onGridKey);
+        loadingDelay.setOnFinished(e -> {
+            listView.setVisible(false);
+            messageBox.setVisible(false);
+            photoCountLabel.setText("");
+            loadingIndicator.setVisible(true);
+        });
         new RubberBandSelection(listView, selectionFrame, this::visibleTiles,
                 () -> selectedMediaIds, this::replaceSelection);
         listView.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> listView.requestFocus());
@@ -119,6 +149,94 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         thumbnailSizeSlider.valueProperty()
                            .addListener((obs, oldValue, newValue) ->
                                    gridMetricsDebounce.reSchedule(() -> recomputeGridMetrics(false)));
+    }
+
+    private void onGridKey(KeyEvent e) {
+        if (photoGridModel.size() == 0 || !listView.isVisible()) {
+            return;
+        }
+        switch (e.getCode()) {
+            case LEFT -> moveCursor(-1, e.isShiftDown());
+            case RIGHT -> moveCursor(1, e.isShiftDown());
+            case UP -> moveCursor(-Math.max(1, lastColumns), e.isShiftDown());
+            case DOWN -> moveCursor(Math.max(1, lastColumns), e.isShiftDown());
+            case ENTER -> {
+                Integer index = cursorId == null ? null : photoGridModel.indexById(cursorId);
+                if (index != null) {
+                    onPhotoClicked(photoGridModel.photosSlice(index, index + 1)
+                                                 .getFirst()
+                                                 .media());
+                }
+            }
+            case A -> {
+                if (!e.isShortcutDown()) {
+                    return;
+                }
+                photoGridModel.cells()
+                              .forEach(cell -> selectedMediaIds.add(cell.mediaId()));
+                refreshSelectionVisuals();
+            }
+            case ESCAPE -> {
+                if (selectedMediaIds.isEmpty()) {
+                    return;
+                }
+                clearSelection();
+                refreshSelectionVisuals();
+            }
+            default -> {
+                return;
+            }
+        }
+        e.consume();
+    }
+
+    /**
+     * Moves the keyboard to another photo and selects it; with Shift, selects everything from
+     * where Shift was first held.
+     */
+    private void moveCursor(int step, boolean extend) {
+        Integer current = cursorId == null ? null : photoGridModel.indexById(cursorId);
+        int target = current == null
+                ? 0
+                : current + step;
+        if (target < 0 || target >= photoGridModel.size()) {
+            return;
+        }
+        long id = photoGridModel.photosSlice(target, target + 1)
+                                .getFirst()
+                                .mediaId();
+        if (extend && selectionAnchorId == null) {
+            selectionAnchorId = cursorId == null ? id : cursorId;
+        }
+        selectedMediaIds.clear();
+        if (extend) {
+            selectRange(selectionAnchorId, id);
+        } else {
+            selectedMediaIds.add(id);
+            selectionAnchorId = id;
+        }
+        cursorId = id;
+        refreshSelectionVisuals();
+        scrollIntoView(target);
+    }
+
+    private void scrollIntoView(int photoIndex) {
+        int            row  = photoIndex / Math.max(1, lastColumns);
+        VirtualFlow<?> flow = (VirtualFlow<?>) listView.lookup(".virtual-flow");
+        if (flow == null || flow.getFirstVisibleCell() == null || flow.getLastVisibleCell() == null) {
+            listView.scrollTo(row);
+            return;
+        }
+        int first = flow.getFirstVisibleCell()
+                        .getIndex();
+        int last  = flow.getLastVisibleCell()
+                        .getIndex();
+        // The rows at either edge may be only partly on screen
+        if (row <= first) {
+            listView.scrollTo(row);
+        } else if (row >= last) {
+            flow.scrollTo(row);
+        }
     }
 
     public void setViewContext(ViewContext viewContext) {
@@ -155,6 +273,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     }
 
     public void clear() {
+        endLoading();
         visiblePhotoCells.clear();
         photoGridModel.clear();
         photoCountLabel.setText("");
@@ -166,14 +285,39 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
      * flight. Callers should pass the returned snapshot to {@link Flow#cancelledBy}.
      */
     public CancellationToken.Snapshot beginLoad() {
+        loadingDelay.playFromStart();
         return photoGridModel.invalidate();
     }
 
+    private void endLoading() {
+        loadingDelay.stop();
+        loadingIndicator.setVisible(false);
+        messageBox.setVisible(false);
+        listView.setVisible(true);
+    }
+
+    /**
+     * Fills the grid with what a search found, or says that it found nothing.
+     */
+    public void showSearchResults(List<GridCellData> photos, String query) {
+        populatePhotoGrid(photos);
+        if (photos.isEmpty()) {
+            showMessage("bi-search", "No results for \"" + query + "\"");
+        }
+    }
+
+    private void showMessage(String icon, String text) {
+        messageIcon.setIconLiteral(icon);
+        messageLabel.setText(text);
+        messageBox.setVisible(true);
+    }
+
     public void populatePhotoGrid(List<GridCellData> photos) {
+        endLoading();
         photoGridModel.invalidate();
         visiblePhotoCells.clear();
         photoGridModel.setCells(photos);
-        photoCountLabel.setText(photos.size() + " media" + (photos.size() == 1 ? "" : "s"));
+        photoCountLabel.setText(photos.size() + (photos.size() == 1 ? " item" : " items"));
         recomputeGridMetrics(true); // force a regroup even if the column count is unchanged
         clearSelection();
     }
@@ -212,6 +356,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     @Override
     public void onPhotoClicked(Media photo) {
+        cursorId = photo.getId();
         if (photo.isVideo()) {
             openInOsPlayer(photo);
             return;
@@ -256,7 +401,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
                         log.warn("Desktop OPEN action not supported on this platform — cannot launch default player for {}", absolutePath);
                     }
                 } catch (Exception e) {
-                    log.warn("Failed to open {} in the OS default player", absolutePath, e);
+                    Flow.reportFailure("Could not open the video in the system player", e);
                 }
             })
             .run();
@@ -290,6 +435,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     private void handleSelectionClick(GridCellData data, boolean shiftHeld) {
         long clickedId = data.mediaId();
+        cursorId = clickedId;
         if (shiftHeld && selectionAnchorId != null) {
             selectRange(selectionAnchorId, clickedId);
         } else {
@@ -378,8 +524,12 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         return new RowInfo(snapshot, myShowToken, ids);
     }
 
+    /**
+     * Replaces the grid content with an error message.
+     */
     public void displayError(String message) {
-        photoCountLabel.setText(message);
+        clear();
+        showMessage("bi-exclamation-triangle", message);
     }
 
     @Override

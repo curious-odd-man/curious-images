@@ -94,7 +94,7 @@
             <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
                 <children>
                     <Label fx:id="orientationLabel" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS" />
-                    <Button onAction="#onEditRotation" styleClass="icon-button">
+                    <Button onAction="#onEditRotation" styleClass="icon-button"><tooltip><Tooltip text="Set rotation"/></tooltip>
                         <graphic>
                             <FontIcon iconLiteral="bi-pencil-fill" iconSize="14" />
                         </graphic>
@@ -115,7 +115,7 @@
             <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="7">
                 <children>
                     <Label fx:id="captureDateLabel" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS" />
-                    <Button onAction="#onEditCaptureDate" styleClass="icon-button">
+                    <Button onAction="#onEditCaptureDate" styleClass="icon-button"><tooltip><Tooltip text="Set capture date"/></tooltip>
                         <graphic>
                             <FontIcon iconLiteral="bi-pencil-fill" iconSize="14" />
                         </graphic>

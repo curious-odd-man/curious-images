@@ -47,6 +47,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
+import javafx.scene.input.KeyCombination;
 import javafx.stage.Stage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -191,7 +192,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                 switchToUnrefined();
                 renderUnrefined();
             })
-            .run();
+            .report("Could not open the album");
     }
 
     private record LoadedAlbum(CustomAlbumRecord album, List<CustomAlbumPhotoRecord> rows) {}
@@ -264,6 +265,9 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
         Stage stage = new Stage();
         stage.setFullScreen(true);
+        // Esc closes triage, so it must not merely leave full screen first
+        stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
+        stage.setFullScreenExitHint("");
         stage.setTitle("Triage — " + albumNameLabel.getText());
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.initOwner(triageButton.getScene()
@@ -334,7 +338,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             .bg(() -> sortedByCaptureDate(mediaRepository.findMediaByIdIn(photoIds)))
             .bg(photoGridManager::createData)
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(e -> {
+                gridController.displayError("Could not load the album");
+                Flow.reportFailure("Could not load the album", e);
+            });
     }
 
     // ── Unrefined view (scene-group sections + state editing, Phase 6) ─────
@@ -358,7 +365,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                 data.forEach(d -> dataById.put(d.mediaId(), d));
                 showSections();
             })
-            .run();
+            .report("Could not load the album");
     }
 
     /** Re-arranges what is already loaded, after states or membership changed. */
@@ -433,7 +440,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                                             return reloadRows();
                                         })
                                         .fx(this::applyReloadedRows)
-                                        .run());
+                                        .report("Could not save the marks"));
             row.getChildren()
                .add(button);
         }
@@ -458,7 +465,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                     return reloadRows();
                 })
                 .fx(this::applyReloadedRows)
-                .run();
+                .report("Could not save the marks");
         });
         return exceptSelectedButton;
     }
@@ -499,7 +506,10 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             HBox        stateButtons = new HBox(2);
             for (PhotoRefinementState state : ALL_STATES) {
                 ToggleButton tb = new ToggleButton(state.getShortLabel());
-                Tooltip.install(tb, new Tooltip(state.getDisplayLabel()));
+                Tooltip tooltip = new Tooltip();
+                tooltip.setOnShowing(e -> tooltip.setText(state.getDisplayLabel() + shortcutHint(state)));
+                tooltip.setText(state.getDisplayLabel());
+                Tooltip.install(tb, tooltip);
                 tb.setToggleGroup(stateGroup);
                 tb.setOnAction(e -> onTileStateChanged(photoId, state));
                 buttons.put(state, tb);
@@ -583,6 +593,19 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         }
     }
 
+    /**
+     * " (5)" for the key that gives a photo this state, as currently bound.
+     */
+    private String shortcutHint(PhotoRefinementState state) {
+        return REFINE_SHORTCUT_STATES.entrySet()
+                                     .stream()
+                                     .filter(entry -> entry.getValue() == state)
+                                     .map(entry -> " (" + shortcutRegistry.resolve(entry.getKey())
+                                                                          .getDisplayText() + ")")
+                                     .findFirst()
+                                     .orElse("");
+    }
+
     private static final Map<ShortcutAction, PhotoRefinementState> REFINE_SHORTCUT_STATES = Map.of(
             ShortcutAction.REFINE_MARK_NO, PhotoRefinementState.NO,
             ShortcutAction.REFINE_MARK_RATHER_NO, PhotoRefinementState.RATHER_NO,
@@ -636,7 +659,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                     showSections();
                 }
             })
-            .run();
+            .report("Could not save the mark");
     }
 
     private void applyBorderClass(long photoId, PhotoRefinementState newState) {
@@ -682,6 +705,6 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             .cancelledBy(albumCancellationToken.snapshot())
             .bg(this::reloadRows)
             .fx(this::applyReloadedRows)
-            .run();
+            .report("Could not reload the album");
     }
 }

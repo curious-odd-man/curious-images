@@ -20,7 +20,7 @@
 
     <Region HBox.hgrow="ALWAYS" />
 
-    <Button onAction="#onDismissClicked">
+    <Button onAction="#onDismissClicked"><tooltip><Tooltip text="Dismiss"/></tooltip>
         <graphic>
             <FontIcon styleClass="icon-danger" iconLiteral="bi-x-octagon-fill" iconSize="18" />
         </graphic>

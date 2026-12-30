@@ -412,7 +412,7 @@ public class TreeManager {
                         .getChildren()
                         .setAll(built.personItems());
             })
-            .run();
+            .report("Could not refresh the library tree");
     }
 
     private record BuiltAlbumsAndPeople(List<TreeItem<LibraryTreeNode>> albumItems,

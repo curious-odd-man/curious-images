@@ -89,7 +89,7 @@ public class GridCellController implements Initializable {
     @FXML
     public  HBox       iconsHbox;
     @FXML
-    private FontIcon   videoPlayOverlay;
+    private HBox       videoPlayOverlay;
     @FXML
     private FontIcon   selectionCheckIcon;
     @FXML
@@ -191,7 +191,7 @@ public class GridCellController implements Initializable {
         placeholderLabel.setText(LOADING_TEXT);
         fxManage(cellRoot, placeholderRect, placeholderLabel);
         fxUnmanage(imageView, iconsHbox, videoPlayOverlay);
-        cellTooltip.setText(data.tooltipText());
+        cellTooltip.setText(data.isVideo() ? data.tooltipText() + "\nOpens in your video player" : data.tooltipText());
         imageView.setImage(null);
         setSelected(false);
     }

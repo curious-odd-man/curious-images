@@ -19,6 +19,18 @@
     -fx-background-color: -bg-base;
     -fx-text-fill: -text-primary;
     -fx-font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+
+    /* The colours JavaFX derives its own text colours from. Without them, any control this file
+       does not style keeps dark text meant for a light background. */
+    -fx-base:                     -bg-elevated;
+    -fx-background:               -bg-base;
+    -fx-control-inner-background: -bg-elevated;
+    -fx-accent:                   -accent;
+}
+
+.radio-button,
+.check-box {
+    -fx-text-fill: -text-primary;
 }
 
 /* ---- keep/drop preview (drag & drop face merge etc.) ---- */
@@ -212,6 +224,7 @@
 }
 
 .text-field, .text-area, .combo-box {
+    -fx-prompt-text-fill: -text-secondary;
     -fx-background-color: -bg-elevated;
     -fx-text-fill: -text-primary;
     -fx-border-color: -border-subtle;

@@ -185,6 +185,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 return new LoadedPerson(person, faces, startIndex, byYear);
             })
             .fx(loaded -> {
+                gridController.clear(); // choosing an album below loads the grid
                 if (loaded == null) {
                     return;
                 }
@@ -205,7 +206,10 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                                 .selectFirst();
                 }
             })
-            .run();
+            .onError(e -> {
+                gridController.displayError("Could not load this person");
+                Flow.reportFailure("Could not load the person", e);
+            });
     }
 
     private record LoadedPerson(PersonRecord person, List<FaceRecord> faces, int startIndex,
@@ -299,7 +303,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setName(value);
                 applicationEventPublisher.publishEvent(new TreeViewUpdateEvent(this, new TreeViewUpdatePayload.PersonRename(currentPerson.getId(), value)));
             })
-            .onError(ex -> log.error("Failed to save name for person {}", currentPerson.getId(), ex));
+            .report("Could not save the name");
     }
 
     private void commitDob() {
@@ -329,7 +333,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setDateOfBirth(dob);
             })
             .fx(() -> buildAgeAlbumTree(byYear)) // Rebuild age albums since DoB changed (ages recalculate)
-            .onError(ex -> log.error("Failed to save DoB for person {}", currentPerson.getId(), ex));
+            .report("Could not save the date of birth");
     }
 
     private void commitNotes() {
@@ -342,7 +346,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 personRepository.updateNotes(currentPerson.getId(), value, LocalDateTime.now());
                 currentPerson.setNotes(value);
             })
-            .onError(ex -> log.error("Failed to save notes for person {}", currentPerson.getId(), ex));
+            .report("Could not save the notes");
     }
 
     // ── Face picker ───────────────────────────────────────────────────────────
@@ -422,7 +426,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 loadPerson(currentPerson.getId());
             }
         } catch (Exception ex) {
-            log.error("Failed to open face picker", ex);
+            Flow.reportFailure("Could not open the face picker", ex);
         }
     }
 
@@ -476,7 +480,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
         Flow.begin()
             .bg(() -> personCorrectionService.mergePerson(sourcePersonId, targetPersonId))
             .fx(() -> loadPerson(targetPersonId))
-            .onError(ex -> log.error("Failed to merge person {} into {}", sourcePersonId, targetPersonId, ex));
+            .report("Could not merge the people");
     }
 
 // ── Age-album tree ────────────────────────────────────────────────────────
@@ -582,7 +586,10 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
             .cancelledBy(gridController.beginLoad())
             .bg(() -> photoGridManager.createData(toShow))
             .fx(gridController::populatePhotoGrid)
-            .run();
+            .onError(e -> {
+                gridController.displayError("Could not load these items");
+                Flow.reportFailure("Could not load the photos", e);
+            });
     }
 
     private void applyCoverFace(long faceId) {
@@ -604,7 +611,7 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                 currentPerson.setCoverFaceId(faceId);
                 log.info("Cover face for person {} set to face {}", currentPerson.getId(), faceId);
             })
-            .onError(ex -> log.error("Failed to set cover face", ex));
+            .report("Could not set the cover face");
     }
 
     private static int compareByDate(Media a, Media b) {

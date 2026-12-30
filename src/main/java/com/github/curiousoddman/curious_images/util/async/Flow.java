@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.util.async;
 
+import java.util.function.BiConsumer;
 import javafx.application.Platform;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +34,26 @@ public class Flow {
     private static final Executor BACKGROUND_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
     private static final Executor FX_EXECUTOR         = Platform::runLater;
 
+    private static volatile BiConsumer<String, Throwable> failureReporter = (what, ex) -> {};
+
     private CancellationToken.Snapshot cancellationToken = new CancellationToken().snapshot();
+
+    /**
+     * Sets who tells the user about failures passed to {@link #reportFailure}.
+     */
+    public static void setFailureReporter(BiConsumer<String, Throwable> reporter) {
+        failureReporter = reporter;
+    }
+
+    /**
+     * Logs a failed user action and tells the user about it.
+     *
+     * @param what a short sentence such as "Could not save the name"
+     */
+    public static void reportFailure(String what, Throwable ex) {
+        log.error(what, ex);
+        failureReporter.accept(what, ex);
+    }
 
     public static Flow begin() {
         return new Flow();
@@ -129,6 +149,17 @@ public class Flow {
         private boolean isCancellation(Throwable ex) {
             Throwable cause = (ex instanceof CompletionException && ex.getCause() != null) ? ex.getCause() : ex;
             return cause instanceof CancellationException;
+        }
+
+        /**
+         * Ends the chain for a user action: a failure is logged and shown to the user.
+         */
+        public CompletableFuture<T> report(String what) {
+            return future.whenComplete((value, ex) -> {
+                if (ex != null && !isCancellation(ex)) {
+                    reportFailure(what, ex);
+                }
+            });
         }
 
         /**

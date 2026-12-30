@@ -86,7 +86,7 @@ public class GridContextMenu {
                                           .getWindow(), media.getRotationDegrees() != null ? media.getRotationDegrees() : 0)
                 .ifPresent(degrees -> Flow.begin()
                                           .bg(() -> photoRotationService.rotateAbsolute(media.getId(), Rotate.of(degrees)))
-                                          .run()));
+                                          .report("Could not set the rotation")));
 
         MenuItem setCaptureDate = new MenuItem("Set capture date...", new FontIcon("bi-calendar-event"));
         setCaptureDate.setOnAction(ev -> MetadataEditDialogs
@@ -94,7 +94,7 @@ public class GridContextMenu {
                                       .getWindow(), media.getCaptureDate())
                 .ifPresent(dateTime -> Flow.begin()
                                            .bg(() -> metadataEditService.setCaptureDate(media.getId(), dateTime))
-                                           .run()));
+                                           .report("Could not set the capture date")));
 
         MenuItem reveal = new MenuItem("Reveal in Explorer", new FontIcon(FOLDER_SYMLINK));
         reveal.setOnAction(ev -> ExplorerUtils.revealInExplorer(media.getAbsolutePath()));
@@ -139,17 +139,17 @@ public class GridContextMenu {
         MenuItem rotateCw = new MenuItem("Rotate 90° (" + count + " selected)", new FontIcon(ARROW_CLOCKWISE));
         rotateCw.setOnAction(ev -> Flow.begin()
                                        .bg(() -> photoRotationService.rotateRelativeBulk(mediaIds, Rotate.ROTATE_CW))
-                                       .run());
+                                       .report("Could not rotate"));
 
         MenuItem rotateCcw = new MenuItem("Rotate 90° CCW (" + count + " selected)", new FontIcon(ARROW_COUNTERCLOCKWISE));
         rotateCcw.setOnAction(ev -> Flow.begin()
                                         .bg(() -> photoRotationService.rotateRelativeBulk(mediaIds, Rotate.ROTATE_CCW))
-                                        .run());
+                                        .report("Could not rotate"));
 
         MenuItem rotate180 = new MenuItem("Rotate 180° (" + count + " selected)", new FontIcon(ARROW_REPEAT));
         rotate180.setOnAction(ev -> Flow.begin()
                                         .bg(() -> photoRotationService.rotateRelativeBulk(mediaIds, Rotate.ROTATE_180))
-                                        .run());
+                                        .report("Could not rotate"));
 
         MenuItem setRotation = new MenuItem("Set rotation... (" + count + " selected)", new FontIcon("bi-bounding-box"));
         setRotation.setOnAction(ev -> MetadataEditDialogs
@@ -157,7 +157,7 @@ public class GridContextMenu {
                                           .getWindow(), 0)
                 .ifPresent(degrees -> Flow.begin()
                                           .bg(() -> photoRotationService.rotateAbsoluteBulk(mediaIds, Rotate.of(degrees)))
-                                          .run()));
+                                          .report("Could not set the rotation")));
 
         MenuItem setCaptureDate = new MenuItem("Set capture date... (" + count + " selected)", new FontIcon("bi-calendar-event"));
         setCaptureDate.setOnAction(ev -> MetadataEditDialogs
@@ -165,7 +165,7 @@ public class GridContextMenu {
                                       .getWindow(), LocalDateTime.now())
                 .ifPresent(dateTime -> Flow.begin()
                                            .bg(() -> metadataEditService.setCaptureDateBulk(mediaIds, dateTime))
-                                           .run()));
+                                           .report("Could not set the capture date")));
 
         contextMenu.getItems()
                    .addAll(rotateCw, rotateCcw, rotate180, setRotation, new SeparatorMenuItem(), setCaptureDate);
@@ -221,7 +221,7 @@ public class GridContextMenu {
                 return mediaIds;
             })
             .fx(action::accept)
-            .run();
+            .report("Could not collect the items");
     }
 
     private MenuItem deleteItem(Parent parent, Set<Long> mediaIds, ViewContext context, Runnable onRemoved, String text) {
@@ -283,7 +283,7 @@ public class GridContextMenu {
     private void rotateCurrentPhoto(Media media, Rotate deltaDegrees) {
         Flow.begin()
             .bg(() -> photoRotationService.rotateAndClearAiResults(media.getId(), deltaDegrees))
-            .run();
+            .report("Could not rotate");
     }
 
     /**
@@ -313,8 +313,8 @@ public class GridContextMenu {
                                                                                      customAlbumPhotoAdditionService.createAlbumAndAddPhotos(name, mediaIds);
                                                                          }
                                                                      })
-                                                                     .run()))
-            .run();
+                                                                     .report("Could not add to the album")))
+            .report("Could not list the albums");
     }
 }
 

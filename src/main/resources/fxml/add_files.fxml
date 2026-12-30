@@ -100,6 +100,6 @@
                 <FontIcon iconLiteral="bi-download" iconSize="16"/>
             </graphic>
         </Button>
-        <Button text="Cancel" onAction="#onCancel" mnemonicParsing="false" />
+        <Button text="Cancel" onAction="#onCancel" cancelButton="true" mnemonicParsing="false" />
     </HBox>
 </VBox>

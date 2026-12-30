@@ -1,5 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.nodes;
 
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.control.Tooltip;
+import javafx.application.Platform;
 import javafx.scene.control.SeparatorMenuItem;
 import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
 import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
@@ -89,6 +92,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
         addButton.setGraphic(new FontIcon(MaterialDesignP.PLUS));
         addButton.getStyleClass()
                  .add("tree-inline-add-button");
+        addButton.setTooltip(new Tooltip("New album"));
         addButton.setOnAction(this::onAddButtonClicked);
 
         editField.setOnAction(e -> commitEdit());
@@ -175,6 +179,12 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                             danger(menuItem("Delete album...", "bi-journal-x", () -> actions.delete(item))));
             }
         }
+        if (RENAMABLE_TYPES.contains(getItem().type())) {
+            MenuItem rename = menuItem("Rename", "bi-pencil", () -> Platform.runLater(this::startRename));
+            rename.setAccelerator(new KeyCodeCombination(KeyCode.F2)); // shows the key beside the item
+            menu.getItems()
+                .add(0, rename);
+        }
         if (openMenu != null) {
             openMenu.hide();
         }
@@ -209,6 +219,15 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
             return;
         }
         if (RENAMABLE_TYPES.contains(node.type())) {
+            startInPlaceEdit();
+        }
+    }
+
+    /**
+     * Starts renaming this row's node, if it is one that can be renamed.
+     */
+    public void startRename() {
+        if (getItem() != null && RENAMABLE_TYPES.contains(getItem().type()) && !editingInPlace) {
             startInPlaceEdit();
         }
     }
@@ -250,14 +269,14 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                                                                                eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
                                                                                        new TreeViewUpdatePayload.CustomAlbumRename(customAlbumId, newName)));
                                                                            })
-                                                                           .run();
+                                                                           .report("Could not rename the album");
             case NodePayload.AlbumPayload(long albumId) -> Flow.begin()
                                                                .bg(() -> {
                                                                    albumRepository.rename(albumId, newName, timeProvider.now());
                                                                    eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
                                                                            new TreeViewUpdatePayload.AlbumRename(albumId, newName)));
                                                                })
-                                                               .run();
+                                                               .report("Could not rename the album");
             default -> { /* not a renamable node — RENAMABLE_TYPES already filtered this out */ }
         }
     }
@@ -270,6 +289,6 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
                                               eventPublisher.publishEvent(new TreeViewUpdateEvent(this,
                                                       new TreeViewUpdatePayload.CustomAlbumCreate(id, name)));
                                           })
-                                          .run());
+                                          .report("Could not create the album"));
     }
 }

@@ -110,7 +110,7 @@ public class ImportStatsController implements Initializable {
             .bg(() -> importJobStatsRepository.findLast()
                                               .orElse(null))
             .fx(this::render)
-            .run();
+            .report("Could not load the import statistics");
     }
 
     /**
