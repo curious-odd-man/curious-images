@@ -1,10 +1,3 @@
-# Performance review
-
-Conduct performance review and suggest improvements for usability and performance.
-Create an md files with recommendations.
-Also look at UI UX fixes that may be necessary.
-
-
 # Performance monitoring.
 
 I'd like to have performance monitoring built in.
