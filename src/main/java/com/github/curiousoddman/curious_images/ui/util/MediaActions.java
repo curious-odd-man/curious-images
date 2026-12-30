@@ -1,6 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
-import javafx.scene.layout.Region;
 import com.github.curiousoddman.curious_images.domain.library.AlbumRemovalService;
 import com.github.curiousoddman.curious_images.domain.library.FolderTree;
 import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
@@ -21,6 +20,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.layout.Region;
 import javafx.stage.DirectoryChooser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,10 +68,10 @@ public class MediaActions {
         }
         Set<Long> ids = Set.copyOf(mediaIds);
         if (context != null) {
-            String     place      = context instanceof ViewContext.Person ? "person" : "album";
-            ButtonType fromAlbum  = new ButtonType("Remove from this " + place);
-            ButtonType fromDisk   = new ButtonType("Delete files...");
-            ButtonType answer     = ask(owner, Alert.AlertType.CONFIRMATION, "Delete",
+            String     place     = context instanceof ViewContext.Person ? "person" : "album";
+            ButtonType fromAlbum = new ButtonType("Remove from this " + place);
+            ButtonType fromDisk  = new ButtonType("Delete files...");
+            ButtonType answer = ask(owner, Alert.AlertType.CONFIRMATION, "Delete",
                     "Remove " + items(ids.size()) + " from this " + place + ", or delete the files?",
                     "Removing from the " + place + " keeps the files and keeps them in your library.",
                     fromAlbum, fromDisk).orElse(ButtonType.CANCEL);
@@ -107,10 +107,10 @@ public class MediaActions {
             AlertHelper.showInfo(owner, "Delete", "There are no photos or videos to delete here.");
             return;
         }
-        int           onDisk = plan.recyclable()
-                                   .size() + plan.unrecyclable()
-                                                 .size();
-        StringBuilder text   = new StringBuilder();
+        int onDisk = plan.recyclable()
+                         .size() + plan.unrecyclable()
+                                       .size();
+        StringBuilder text = new StringBuilder();
         text.append("Items: ")
             .append(plan.count())
             .append("\nSize: ")

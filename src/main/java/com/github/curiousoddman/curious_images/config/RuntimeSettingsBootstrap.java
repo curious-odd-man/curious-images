@@ -28,8 +28,8 @@ public class RuntimeSettingsBootstrap {
      * Keys this bootstrap file is allowed to override. Kept to an explicit allow-list so the
      * Settings screen can't accidentally clobber arbitrary Spring properties.
      */
-    public static final String KEY_MODEL_DIR         = "app.ai.model-dir";
-    public static final String KEY_INDEX_ROOT         = "app.ai.index-root";
+    public static final String KEY_MODEL_DIR           = "app.ai.model-dir";
+    public static final String KEY_INDEX_ROOT          = "app.ai.index-root";
     public static final String KEY_THUMBNAIL_CACHE_DIR = "app.thumbnail-cache.dir";
 
     private static Path file() {

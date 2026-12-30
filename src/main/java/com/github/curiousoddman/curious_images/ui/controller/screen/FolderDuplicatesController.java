@@ -1,13 +1,11 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
-import org.springframework.context.ApplicationEventPublisher;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.dedupe.DuplicateResolutionService;
 import com.github.curiousoddman.curious_images.domain.dedupe.FolderDuplicateGroupingService;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.FolderDuplicatePair;
@@ -21,6 +19,7 @@ import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.FolderDuplicateCellController;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
@@ -40,6 +39,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -427,7 +427,8 @@ public class FolderDuplicatesController implements Initializable {
         Flow.begin()
             .bg(() -> duplicateResolutionService.resolveFolderPair(pairToResolve, strategy, keptFolderIds))
             .fx(result -> {
-                if (!result.deletedPhotoIds().isEmpty()) {
+                if (!result.deletedPhotoIds()
+                           .isEmpty()) {
                     eventPublisher.publishEvent(new MediaRemovedEvent(this, Set.copyOf(result.deletedPhotoIds()), null));
                 }
                 if (!result.failures()

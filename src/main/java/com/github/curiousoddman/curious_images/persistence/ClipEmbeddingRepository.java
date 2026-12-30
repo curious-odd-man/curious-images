@@ -37,14 +37,14 @@ public class ClipEmbeddingRepository {
      * @param modelVersion  e.g. {@code "clip_vit_b32"}
      */
     public Query upsertQuery(long photoId, Long frameOffsetMs, float[] embedding, String modelVersion) {
-        byte[]    bytes         = EmbeddingMath.toBytes(embedding);
-        Condition matchOnFrame  = frameOffsetMs == null
+        byte[] bytes = EmbeddingMath.toBytes(embedding);
+        Condition matchOnFrame = frameOffsetMs == null
                 ? CLIP_EMBEDDING.FRAME_OFFSET_MS.isNull()
                 : CLIP_EMBEDDING.FRAME_OFFSET_MS.eq(frameOffsetMs);
         return dsl.mergeInto(CLIP_EMBEDDING)
                   .using(dsl.selectOne())
                   .on(CLIP_EMBEDDING.MEDIA_ID.eq(photoId)
-                                            .and(matchOnFrame))
+                                             .and(matchOnFrame))
                   .whenMatchedThenUpdate()
                   .set(CLIP_EMBEDDING.EMBEDDING, bytes)
                   .set(CLIP_EMBEDDING.MODEL_VER, modelVersion)

@@ -1,24 +1,23 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
-import javafx.scene.Node;
-import java.util.function.Consumer;
-import com.github.curiousoddman.curious_images.model.ViewContext;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.MediaRotationService;
 import com.github.curiousoddman.curious_images.domain.common.MetadataEditService;
 import com.github.curiousoddman.curious_images.domain.customalbum.CustomAlbumPhotoAdditionService;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.Rotate;
-import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode;
-import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.persistence.AlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.FaceRepository;
 import com.github.curiousoddman.curious_images.persistence.FolderRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
+import com.github.curiousoddman.curious_images.ui.nodes.LibraryTreeNode;
+import com.github.curiousoddman.curious_images.ui.nodes.NodePayload;
 import com.github.curiousoddman.curious_images.util.ExplorerUtils;
 import com.github.curiousoddman.curious_images.util.async.Flow;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -34,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.ARROW_CLOCKWISE;
 import static org.kordamp.ikonli.bootstrapicons.BootstrapIcons.ARROW_COUNTERCLOCKWISE;

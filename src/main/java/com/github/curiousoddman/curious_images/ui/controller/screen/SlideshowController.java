@@ -1,20 +1,17 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.util.async.CancellationToken;
-import java.util.Set;
-import java.util.Map;
-import java.util.ArrayList;
-import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.model.ViewContext;
-import com.github.curiousoddman.curious_images.ui.util.MediaActions;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.MediaRotationService;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.Media;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.SlideshowBundle;
 import com.github.curiousoddman.curious_images.persistence.ThumbnailRepository;
 import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.fxml.FXML;
@@ -35,9 +32,12 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
@@ -225,7 +225,8 @@ public class SlideshowController implements Initializable {
             .bg(() -> {
                 boolean present = absolutePath != null && new File(absolutePath).isFile();
                 missingMediaService.report(Map.of(media.getId(), present));
-                return new Lookup(thumbnailRepository.findByMediaId(media.getId()).orElse(null), present);
+                return new Lookup(thumbnailRepository.findByMediaId(media.getId())
+                                                     .orElse(null), present);
             })
             .fx(lookup -> {
                 if (fullImageView.getImage() == null) {
@@ -273,7 +274,9 @@ public class SlideshowController implements Initializable {
         }
     }
 
-    /** Zooming in needs all the pixels; swaps them in once they are decoded. */
+    /**
+     * Zooming in needs all the pixels; swaps them in once they are decoded.
+     */
     private void loadFullSize() {
         Media media = slideshowMedia.get(currentIndex);
         if (fullSizeRequested || fullImageView.getImage() == null || !images.isReduced(media)) {

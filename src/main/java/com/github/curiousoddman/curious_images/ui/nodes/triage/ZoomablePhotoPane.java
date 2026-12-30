@@ -15,7 +15,9 @@ public class ZoomablePhotoPane extends Region {
 
     private double rotation;
     private double zoom = 1;
-    /** Offset from the centre, as a fraction of the pane size, so panes of any size pan alike. */
+    /**
+     * Offset from the centre, as a fraction of the pane size, so panes of any size pan alike.
+     */
     private double panX;
     private double panY;
 
@@ -59,8 +61,10 @@ public class ZoomablePhotoPane extends Region {
         view.setScaleX(zoom);
         view.setScaleY(zoom);
 
-        double w = view.getLayoutBounds().getWidth();
-        double h = view.getLayoutBounds().getHeight();
+        double w = view.getLayoutBounds()
+                       .getWidth();
+        double h = view.getLayoutBounds()
+                       .getHeight();
         view.relocate((width - w) / 2 + panX * width, (height - h) / 2 + panY * height);
     }
 }

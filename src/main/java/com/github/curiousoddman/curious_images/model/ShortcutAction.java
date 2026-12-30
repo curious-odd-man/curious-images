@@ -63,7 +63,9 @@ public enum ShortcutAction {
         return id;
     }
 
-    /** Grouped/labelled for the Keyboard Shortcuts settings tab, e.g. "Unrefined view — mark No". */
+    /**
+     * Grouped/labelled for the Keyboard Shortcuts settings tab, e.g. "Unrefined view — mark No".
+     */
     public String displayLabel() {
         return displayLabel;
     }

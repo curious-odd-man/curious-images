@@ -1,8 +1,8 @@
 package com.github.curiousoddman.curious_images.domain.dedupe;
 
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.library.FolderPruner;
 import com.github.curiousoddman.curious_images.domain.library.MediaRecordRemover;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.DuplicateGroup;
 import com.github.curiousoddman.curious_images.model.FolderDuplicatePair;
@@ -70,7 +70,8 @@ public class DuplicateResolutionService {
             try {
                 // A file that's already gone (e.g. removed outside the app) is treated as
                 // already-trashed rather than a failure, so the stale DB rows still get cleaned up.
-                if (!file.isFile() || Desktop.getDesktop().moveToTrash(file)) {
+                if (!file.isFile() || Desktop.getDesktop()
+                                             .moveToTrash(file)) {
                     trashed.add(photo);
                 } else {
                     failures.add(new PhotoFailure(photo, "The OS declined to move the file to the recycle bin"));

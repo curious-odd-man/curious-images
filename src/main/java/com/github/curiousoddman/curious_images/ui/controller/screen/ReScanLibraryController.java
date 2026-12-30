@@ -1,7 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
 import com.github.curiousoddman.curious_images.domain.user.prefs.UserPreferencesService;
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
 import com.github.curiousoddman.curious_images.util.async.jobs.JobManager;
 import javafx.beans.binding.Bindings;
 import javafx.event.ActionEvent;

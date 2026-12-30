@@ -90,7 +90,7 @@ public final class AlbumPickerDialog {
                 return null;
             }
             String newName = newAlbumField.getText() == null ? "" : newAlbumField.getText()
-                                                                                  .trim();
+                                                                                 .trim();
             if (!newName.isEmpty()) {
                 return new Result.New(newName);
             }

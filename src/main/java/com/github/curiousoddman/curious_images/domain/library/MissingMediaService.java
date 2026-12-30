@@ -81,8 +81,8 @@ public class MissingMediaService {
      */
     public void checkFolderIfGone(long folderId) {
         FolderTree.Snapshot snapshot = folderTree.load();
-        FolderTree.Folder   folder   = snapshot.folders()
-                                               .get(folderId);
+        FolderTree.Folder folder = snapshot.folders()
+                                           .get(folderId);
         if (folder != null && !folder.path()
                                      .toFile()
                                      .isDirectory()) {

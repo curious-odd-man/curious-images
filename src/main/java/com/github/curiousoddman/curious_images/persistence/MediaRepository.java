@@ -1,8 +1,5 @@
 package com.github.curiousoddman.curious_images.persistence;
 
-import java.util.stream.Collectors;
-import java.util.Objects;
-import java.util.Map;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaVideoRecord;
 import com.github.curiousoddman.curious_images.domain.dedupe.MediaForHashing;
@@ -27,8 +24,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;

@@ -1,8 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
-import javafx.application.Platform;
-import com.github.curiousoddman.curious_images.event.payload.ActionFailed;
 import com.github.curiousoddman.curious_images.event.model.UserNotificationEvent;
+import com.github.curiousoddman.curious_images.event.payload.ActionFailed;
 import com.github.curiousoddman.curious_images.event.payload.NotificationLevel;
 import com.github.curiousoddman.curious_images.event.payload.UserNotificationPayload;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
@@ -12,6 +11,7 @@ import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.NotificationMenuItemController;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;

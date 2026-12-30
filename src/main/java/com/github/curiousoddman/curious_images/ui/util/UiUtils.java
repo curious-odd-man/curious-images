@@ -1,15 +1,15 @@
 package com.github.curiousoddman.curious_images.ui.util;
 
-import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.Media;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.SlideshowBundle;
 import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.screen.SlideshowController;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.animation.ScaleTransition;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -120,11 +120,14 @@ public class UiUtils {
      */
     public static void fxToggleClass(Node node, String styleClass, boolean active) {
         if (active) {
-            if (!node.getStyleClass().contains(styleClass)) {
-                node.getStyleClass().add(styleClass);
+            if (!node.getStyleClass()
+                     .contains(styleClass)) {
+                node.getStyleClass()
+                    .add(styleClass);
             }
         } else {
-            node.getStyleClass().remove(styleClass);
+            node.getStyleClass()
+                .remove(styleClass);
         }
     }
 

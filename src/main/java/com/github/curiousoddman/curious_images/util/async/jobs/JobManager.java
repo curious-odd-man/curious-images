@@ -1,20 +1,20 @@
 package com.github.curiousoddman.curious_images.util.async.jobs;
 
-import com.github.curiousoddman.curious_images.util.async.Flow;
-import java.util.function.Consumer;
-import java.util.Set;
-import java.nio.file.Path;
 import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
 import com.github.curiousoddman.curious_images.model.AddFilesRequest;
+import com.github.curiousoddman.curious_images.util.async.Flow;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.Consumer;
 
 @Slf4j
 @Component

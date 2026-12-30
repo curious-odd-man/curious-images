@@ -1,9 +1,9 @@
 package com.github.curiousoddman.curious_images.domain.library;
 
+import com.github.curiousoddman.curious_images.domain.common.MediaExtensions;
 import com.github.curiousoddman.curious_images.domain.dedupe.HashType;
 import com.github.curiousoddman.curious_images.domain.dedupe.hasher.FileHasher;
 import com.github.curiousoddman.curious_images.domain.dedupe.hasher.PixelHasher;
-import com.github.curiousoddman.curious_images.domain.common.MediaExtensions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

@@ -7,7 +7,10 @@ import ai.onnxruntime.OrtSession;
 import com.github.curiousoddman.curious_images.util.async.jobs.IrrecoverableIterationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.opencv.core.*;
+import org.opencv.core.Core;
+import org.opencv.core.Mat;
+import org.opencv.core.Scalar;
+import org.opencv.core.Size;
 import org.opencv.dnn.Dnn;
 import org.opencv.imgproc.Imgproc;
 import org.springframework.stereotype.Component;
@@ -50,7 +53,8 @@ public class RetinaFaceDetector {
 
         Mat blob = Dnn.blobFromImage(preprocessed.image(), 1.0, new Size(INPUT_SIZE, INPUT_SIZE),
                 MEAN_BGR, false, false);
-        preprocessed.image().release();
+        preprocessed.image()
+                    .release();
 
         float[] flat = blobToFloatArray(blob, 3 * INPUT_SIZE * INPUT_SIZE);
         blob.release();

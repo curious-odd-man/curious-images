@@ -1,7 +1,5 @@
 package com.github.curiousoddman.curious_images.persistence;
 
-import java.util.stream.Collectors;
-import java.util.function.Function;
 import com.github.curiousoddman.curious_images.dbobj.tables.DuplicateGroupMember;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.DuplicateGroupMemberRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
@@ -22,6 +20,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;
 import static com.github.curiousoddman.curious_images.dbobj.Tables.THUMBNAIL;

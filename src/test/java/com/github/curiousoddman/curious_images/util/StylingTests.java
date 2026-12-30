@@ -32,7 +32,8 @@ class StylingTests {
     private static final Path SRC     = Paths.get("src/main/java");
 
     @Test
-    @Disabled // FIXME:
+    @Disabled
+        // FIXME:
     void noSetStyleCallsAllowed() throws IOException {
         List<String> violations;
 
@@ -70,7 +71,8 @@ class StylingTests {
     }
 
     @Test
-    @Disabled       // FIXME;
+    @Disabled
+        // FIXME;
     void allStylesheetsHaveSameSelectors() throws IOException {
 
         Map<String, Set<String>> selectorsPerFile = new LinkedHashMap<>();

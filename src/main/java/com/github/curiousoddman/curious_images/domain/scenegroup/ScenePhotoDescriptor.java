@@ -8,5 +8,5 @@ import java.time.LocalDateTime;
  * {@link SceneCandidateMatcher}/{@link SceneGroupingService} don't need a jOOQ dependency.
  */
 public record ScenePhotoDescriptor(long photoId, LocalDateTime captureDate, Double gpsLat, Double gpsLon,
-                            String absolutePath, String extension) {
+                                   String absolutePath, String extension) {
 }

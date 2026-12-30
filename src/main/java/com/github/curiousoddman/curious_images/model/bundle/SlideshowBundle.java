@@ -1,7 +1,7 @@
 package com.github.curiousoddman.curious_images.model.bundle;
 
-import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.Media;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 

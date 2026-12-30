@@ -1,7 +1,5 @@
 package com.github.curiousoddman.curious_images.domain.imports;
 
-import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.MediaExtensions;
 import com.github.curiousoddman.curious_images.domain.imports.data.FileImportResult;
 import com.github.curiousoddman.curious_images.domain.imports.data.ImportJobType;
@@ -14,6 +12,7 @@ import com.github.curiousoddman.curious_images.domain.imports.metadata.StatsSess
 import com.github.curiousoddman.curious_images.domain.imports.metadata.StatsSessionFactory;
 import com.github.curiousoddman.curious_images.domain.imports.metadata.UnsupportedVideoCodecException;
 import com.github.curiousoddman.curious_images.domain.imports.metadata.VideoMetadataExtractor;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.event.model.LibraryUpdatedEvent;
 import com.github.curiousoddman.curious_images.model.ImportJobStats;
 import com.github.curiousoddman.curious_images.persistence.FolderRepository;
@@ -22,6 +21,7 @@ import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepo
 import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepository.Field;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository.ExistingMediaSummary;
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoPreviewRepository;
 import com.github.curiousoddman.curious_images.util.FileCollectingVisitor;
 import com.github.curiousoddman.curious_images.util.FileUtils;
@@ -126,8 +126,8 @@ public class ImportJob extends BackgroundJob {
         log.info("Starting import scan of {}", rootPathString);
         publishStarted("Discovering files…");
         try {
-            Path            rootPath      = Path.of(rootPathString);
-            long            importRootId  = importRootRepository.findOrCreate(rootPathString, timeProvider.now());
+            Path rootPath     = Path.of(rootPathString);
+            long importRootId = importRootRepository.findOrCreate(rootPathString, timeProvider.now());
             // Importing a folder as a whole makes it an ordinary library folder
             missingMediaRepository.untrack(importRootId);
             Map<Path, Long> folderIdCache = new HashMap<>();

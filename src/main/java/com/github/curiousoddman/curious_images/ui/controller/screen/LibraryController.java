@@ -1,13 +1,8 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import javafx.scene.control.TextInputControl;
-import javafx.scene.input.KeyEvent;
-import com.github.curiousoddman.curious_images.model.ViewContext;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
-import com.github.curiousoddman.curious_images.ui.nodes.TreeActions;
-import com.github.curiousoddman.curious_images.ui.util.LibraryTreeActions;
 import com.github.curiousoddman.curious_images.domain.ai.ModelDownloadJob;
 import com.github.curiousoddman.curious_images.domain.ai.ModelPaths;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.search.SearchAutocompleteManager;
 import com.github.curiousoddman.curious_images.domain.search.SearchService;
 import com.github.curiousoddman.curious_images.domain.user.prefs.UserPreferencesService;
@@ -17,6 +12,7 @@ import com.github.curiousoddman.curious_images.event.types.BackgroundProcessEven
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.UiElement;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.AddFilesBundle;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
 import com.github.curiousoddman.curious_images.persistence.AlbumRepository;
@@ -40,8 +36,10 @@ import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.PersonPayloa
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.TimelinePayload;
 import com.github.curiousoddman.curious_images.ui.nodes.NodePayload.UndatedPayload;
 import com.github.curiousoddman.curious_images.ui.nodes.ThemePickerButton;
+import com.github.curiousoddman.curious_images.ui.nodes.TreeActions;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.ui.util.LibraryTreeActions;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
@@ -58,12 +56,14 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.BorderPane;
@@ -82,7 +82,6 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.net.URL;
 import java.util.List;
-import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.concurrent.TimeUnit;
 

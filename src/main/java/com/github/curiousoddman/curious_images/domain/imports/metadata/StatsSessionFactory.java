@@ -16,9 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 public class StatsSessionFactory {
 
-    private final ImportJobStatsRepository importJobStatsRepository;
+    private final ImportJobStatsRepository  importJobStatsRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final TimeProvider timeProvider;
+    private final TimeProvider              timeProvider;
 
     public StatsSession getSession(ImportJobType jobType, List<String> effectiveRootPaths, AtomicBoolean interrupted) {
         //noinspection resource

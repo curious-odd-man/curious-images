@@ -1,24 +1,19 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
-import com.github.curiousoddman.curious_images.ui.nodes.sections.SectionedTileView;
-import javafx.scene.layout.StackPane;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.KeyCode;
-import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
-import com.github.curiousoddman.curious_images.model.ViewContext;
-import com.github.curiousoddman.curious_images.ui.util.MediaActions;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumPhotoRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumRecord;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry;
 import com.github.curiousoddman.curious_images.event.model.CustomAlbumUpdatedEvent;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PhotoRefinementState;
 import com.github.curiousoddman.curious_images.model.ShortcutAction;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
@@ -26,14 +21,15 @@ import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellController;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridController;
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridManager;
 import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailReadyEventListener;
+import com.github.curiousoddman.curious_images.ui.nodes.sections.SectionedTileView;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.styles.ThemeManager;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
@@ -43,11 +39,14 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
-import javafx.scene.input.KeyCombination;
 import javafx.stage.Stage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -99,7 +98,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private final CustomAlbumRepository      customAlbumRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
     private final ShortcutRegistry           shortcutRegistry;
-    private final ThumbnailService                thumbnailService;
+    private final ThumbnailService           thumbnailService;
     private final ThumbnailUtils             thumbnailUtils;
     private final MediaActions               mediaActions;
 
@@ -145,14 +144,14 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
      */
     private final Map<Long, VBox>               unrefinedTileWrappers = new HashMap<>();
 
-    private final Map<Long, GridCellData>           dataById = new HashMap<>();
-    private final Map<Long, CustomAlbumPhotoRecord> rowById  = new HashMap<>();
+    private final Map<Long, GridCellData>           dataById         = new HashMap<>();
+    private final Map<Long, CustomAlbumPhotoRecord> rowById          = new HashMap<>();
     private       SectionedTileView<Long>           sectionsView;
     private       Long                              focusedPhotoId;
     /**
      * Selection used only by the "mark unselected as No" bulk action (spec §7) — cleared on every unrefined rebuild.
      */
-    private final Set<Long>                     selectedPhotoIds      = new HashSet<>();
+    private final Set<Long>                         selectedPhotoIds = new HashSet<>();
 
     private ResourceBundle gridCellResources;
 
@@ -346,7 +345,9 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
 
     // ── Unrefined view (scene-group sections + state editing, Phase 6) ─────
 
-    /** Reads the photos of this album again, then shows the sections. */
+    /**
+     * Reads the photos of this album again, then shows the sections.
+     */
     private void renderUnrefined() {
         if (currentPhotoRows.isEmpty()) {
             showSections();
@@ -368,7 +369,9 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             .report("Could not load the album");
     }
 
-    /** Re-arranges what is already loaded, after states or membership changed. */
+    /**
+     * Re-arranges what is already loaded, after states or membership changed.
+     */
     private void showSections() {
         selectedPhotoIds.clear();
         rowById.clear();
@@ -391,7 +394,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         boolean                               undecidedOnly = undecidedToggle.isSelected();
         for (Map.Entry<Long, List<CustomAlbumPhotoRecord>> entry : bySceneGroup.entrySet()) {
             // Numbered before filtering, so a group keeps its number in both views
-            String                       title = "Scene Group " + index++;
+            String title = "Scene Group " + index++;
             List<CustomAlbumPhotoRecord> shown = entry.getValue()
                                                       .stream()
                                                       .filter(r -> !undecidedOnly || isUndecided(r))
@@ -479,19 +482,22 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         applyLockState();
         if (acceptedToggle.isSelected()) {
             renderRefined();
-        } else if (rows.stream().allMatch(r -> dataById.containsKey(r.getPhotoId()))) {
+        } else if (rows.stream()
+                       .allMatch(r -> dataById.containsKey(r.getPhotoId()))) {
             showSections();
         } else {
             renderUnrefined();
         }
     }
 
-    /** One reusable tile of the All / Undecided views. */
+    /**
+     * One reusable tile of the All / Undecided views.
+     */
     private class AlbumTile implements SectionedTileView.Tile<Long> {
-        private final GridCellController                        cell;
-        private final VBox                                      box;
+        private final GridCellController                      cell;
+        private final VBox                                    box;
         private final Map<PhotoRefinementState, ToggleButton> buttons = new LinkedHashMap<>();
-        private       long                                      photoId;
+        private       long                                    photoId;
 
         private AlbumTile() {
             LoadedFxml<GridCellController> loaded = fxmlLoader.load(FxmlView.PHOTO_CELL, gridCellResources);
@@ -505,8 +511,8 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             ToggleGroup stateGroup   = new ToggleGroup();
             HBox        stateButtons = new HBox(2);
             for (PhotoRefinementState state : ALL_STATES) {
-                ToggleButton tb = new ToggleButton(state.getShortLabel());
-                Tooltip tooltip = new Tooltip();
+                ToggleButton tb      = new ToggleButton(state.getShortLabel());
+                Tooltip      tooltip = new Tooltip();
                 tooltip.setOnShowing(e -> tooltip.setText(state.getDisplayLabel() + shortcutHint(state)));
                 tooltip.setText(state.getDisplayLabel());
                 Tooltip.install(tb, tooltip);
@@ -561,9 +567,11 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
                 sectionsView.requestFocus();
             }
             GridCellData data = dataById.get(id);
-            if (data.thumbnail().isPending()) {
+            if (data.thumbnail()
+                    .isPending()) {
                 if (thumbnailService.isFailed(id)) {
-                    data.thumbnail().setUnavailable();
+                    data.thumbnail()
+                        .setUnavailable();
                 } else {
                     thumbnailService.prioritize(List.of(id));
                 }
@@ -571,7 +579,8 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
             cell.showPlaceholder(data);
             cell.showImage(data);
 
-            PhotoRefinementState state = PhotoRefinementState.fromDbValue(rowById.get(id).getState());
+            PhotoRefinementState state = PhotoRefinementState.fromDbValue(rowById.get(id)
+                                                                                 .getState());
             buttons.forEach((value, button) -> button.setSelected(value == state));
             unrefinedTileCells.put(id, cell);
             unrefinedTileWrappers.put(id, box);

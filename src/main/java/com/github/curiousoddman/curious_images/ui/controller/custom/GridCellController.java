@@ -1,10 +1,10 @@
 package com.github.curiousoddman.curious_images.ui.controller.custom;
 
-import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PersonDetails;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
@@ -61,14 +61,14 @@ public class GridCellController implements Initializable {
 
     private final Tooltip iconsTooltip = new Tooltip();
 
-    private final GridContextMenu     gridContextMenu;
-    private final MissingMediaService missingMediaService;
+    private final GridContextMenu       gridContextMenu;
+    private final MissingMediaService   missingMediaService;
     @FXML
-    private Label missingBadge;
+    private       Label                 missingBadge;
     @Setter
-    private Supplier<ViewContext> viewContextSupplier;
+    private       Supplier<ViewContext> viewContextSupplier;
     @Setter
-    private Runnable afterRemoval;
+    private       Runnable              afterRemoval;
 
     @FXML
     public  BorderPane cellRoot;
@@ -214,7 +214,8 @@ public class GridCellController implements Initializable {
         }
 
         if (data.image() == null) {
-            placeholderLabel.setText(data.thumbnail().isUnavailable() ? NO_PREVIEW_TEXT : LOADING_TEXT);
+            placeholderLabel.setText(data.thumbnail()
+                                         .isUnavailable() ? NO_PREVIEW_TEXT : LOADING_TEXT);
             fxManage(placeholderRect, placeholderLabel);
             fxUnmanage(imageView);
         } else {

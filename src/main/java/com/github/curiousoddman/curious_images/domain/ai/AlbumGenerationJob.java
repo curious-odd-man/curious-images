@@ -103,7 +103,8 @@ public class AlbumGenerationJob extends BackgroundJob {
             return;
         }
 
-        long              gapMillis = aiConfig.getAlbumEventsGap().toMillis();
+        long              gapMillis = aiConfig.getAlbumEventsGap()
+                                              .toMillis();
         List<List<Media>> events    = new ArrayList<>();
         List<Media>       current   = new ArrayList<>();
         current.add(dated.getFirst());

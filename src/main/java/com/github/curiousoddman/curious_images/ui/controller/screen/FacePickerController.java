@@ -1,9 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.ui.nodes.sections.SectionedTileView;
-import javafx.scene.layout.StackPane;
-import java.util.HashMap;
-import org.kordamp.ikonli.javafx.FontIcon;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ClusterRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.PersonRecord;
@@ -16,6 +12,7 @@ import com.github.curiousoddman.curious_images.persistence.FaceRepository;
 import com.github.curiousoddman.curious_images.persistence.PersonRepository;
 import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
+import com.github.curiousoddman.curious_images.ui.nodes.sections.SectionedTileView;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Pos;
@@ -34,11 +31,13 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -47,6 +46,7 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -73,9 +73,9 @@ public class FacePickerController implements Initializable {
     @FXML
     public StackPane facesPane;
     @FXML
-    public Button moveSelectedMenuButton;
+    public Button    moveSelectedMenuButton;
     @FXML
-    public Label  selectionCountLabel;
+    public Label     selectionCountLabel;
 
     /**
      * -- SETTER --
@@ -98,9 +98,9 @@ public class FacePickerController implements Initializable {
     private long       currentPersonId;
     private boolean    correctionsHappened;
 
-    private final Map<Long, FacePickerCellController> cellsById     = new HashMap<>(); // on screen only
-    private final Map<Long, List<FaceRecord>>         facesByKey    = new LinkedHashMap<>();
-    private final Set<Long>                           selectedIds   = new LinkedHashSet<>();
+    private final Map<Long, FacePickerCellController> cellsById   = new HashMap<>(); // on screen only
+    private final Map<Long, List<FaceRecord>>         facesByKey  = new LinkedHashMap<>();
+    private final Set<Long>                           selectedIds = new LinkedHashSet<>();
     private       SectionedTileView<FaceRecord>       sectionsView;
     private       Long                                coverFaceId;
 
@@ -164,7 +164,9 @@ public class FacePickerController implements Initializable {
                                            .toList());
     }
 
-    /** One reusable face of the grid. */
+    /**
+     * One reusable face of the grid.
+     */
     private class FaceTile implements SectionedTileView.Tile<FaceRecord> {
         private final LoadedFxml<FacePickerCellController> loaded = fxmlLoader.load(FxmlView.FACE_PICKER_CELL, null);
 
@@ -208,7 +210,7 @@ public class FacePickerController implements Initializable {
     }
 
     private void onToggleSelect(FaceRecord face) {
-        long id = face.getId();
+        long    id       = face.getId();
         boolean selected = !selectedIds.remove(id);
         if (selected) {
             selectedIds.add(id);

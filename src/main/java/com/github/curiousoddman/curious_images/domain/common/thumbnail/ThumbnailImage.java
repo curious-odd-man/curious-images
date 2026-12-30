@@ -41,12 +41,16 @@ public class ThumbnailImage {
         unavailable = false;
     }
 
-    /** No thumbnail can be shown: the file is gone or could not be decoded. */
+    /**
+     * No thumbnail can be shown: the file is gone or could not be decoded.
+     */
     public void setUnavailable() {
         unavailable = true;
     }
 
-    /** Still waiting for a thumbnail. */
+    /**
+     * Still waiting for a thumbnail.
+     */
     public boolean isPending() {
         return path == null && !unavailable;
     }
@@ -66,7 +70,7 @@ public class ThumbnailImage {
         }
         synchronized (CACHE) {
             return CACHE.computeIfAbsent(current, p -> new Image(new File(p).toURI()
-                                                                           .toString(),
+                                                                            .toString(),
                     MAX_THUMBNAIL_DECODE_SIZE, MAX_THUMBNAIL_DECODE_SIZE, true, true, true));
         }
     }

@@ -51,7 +51,7 @@ public class LibraryFileRepository {
                   .on(MEDIA_HASH.MEDIA_ID.eq(MEDIA.ID))
                   .where(condition)
                   .fetch(r -> {
-                      Long size   = r.get(MEDIA.FILE_SIZE);
+                      Long size = r.get(MEDIA.FILE_SIZE);
                       Long hashed = r.get(MEDIA_HASH.HASHED_FILE_SIZE) == null
                               ? null
                               : ((Number) r.get(MEDIA_HASH.HASHED_FILE_SIZE)).longValue();

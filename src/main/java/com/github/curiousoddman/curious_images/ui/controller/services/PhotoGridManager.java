@@ -1,13 +1,11 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
-import java.util.HashMap;
-import java.io.File;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.MediaTagRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.TagEmbeddingRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailImage;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
 import com.github.curiousoddman.curious_images.model.PersonDetails;
@@ -23,10 +21,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 
 @Slf4j
@@ -40,7 +39,7 @@ public class PhotoGridManager {
     private final PersonRepository         personRepository;
     private final DuplicateGroupRepository duplicateGroupRepository;
     private final ThumbnailRepository      thumbnailRepository;
-    private final ThumbnailService thumbnailService;
+    private final ThumbnailService         thumbnailService;
     private final MissingMediaService      missingMediaService;
 
 
@@ -152,11 +151,14 @@ public class PhotoGridManager {
         Map<Long, Boolean> present = new HashMap<>();
         List<Long>         lost    = new ArrayList<>();
         for (GridCellData data : cellData) {
-            String path = data.media().getAbsolutePath();
+            String path = data.media()
+                              .getAbsolutePath();
             present.put(data.mediaId(), path != null && new File(path).isFile());
-            String cached = data.thumbnail().path();
+            String cached = data.thumbnail()
+                                .path();
             if (cached != null && !new File(cached).isFile()) {
-                data.thumbnail().setPath(null);
+                data.thumbnail()
+                    .setPath(null);
                 lost.add(data.mediaId());
             }
         }

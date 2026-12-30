@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.github.curiousoddman.curious_images.dbobj.Tables.*;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.CLUSTER;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.FACE;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.PERSON;
 
 /**
  * Moves what the user decided about faces from a library entry that is about to be dropped to the
@@ -56,7 +59,7 @@ public class FaceCarryOver {
             return new Result(clusters);
         }
 
-        Set<Long> matched  = new HashSet<>();
+        Set<Long>  matched  = new HashSet<>();
         List<Long> replaced = new ArrayList<>();
         for (Record face : old) {
             if (!isManual(face)) {
@@ -126,18 +129,34 @@ public class FaceCarryOver {
      * Intersection over union of the two face boxes.
      */
     private static double overlap(Record a, Record b) {
-        double width  = Math.min(a.get(FACE.BBOX_X).doubleValue() + a.get(FACE.BBOX_W).doubleValue(),
-                b.get(FACE.BBOX_X).doubleValue() + b.get(FACE.BBOX_W).doubleValue())
-                - Math.max(a.get(FACE.BBOX_X).doubleValue(), b.get(FACE.BBOX_X).doubleValue());
-        double height = Math.min(a.get(FACE.BBOX_Y).doubleValue() + a.get(FACE.BBOX_H).doubleValue(),
-                b.get(FACE.BBOX_Y).doubleValue() + b.get(FACE.BBOX_H).doubleValue())
-                - Math.max(a.get(FACE.BBOX_Y).doubleValue(), b.get(FACE.BBOX_Y).doubleValue());
+        double width = Math.min(a.get(FACE.BBOX_X)
+                                 .doubleValue() + a.get(FACE.BBOX_W)
+                                                   .doubleValue(),
+                b.get(FACE.BBOX_X)
+                 .doubleValue() + b.get(FACE.BBOX_W)
+                                   .doubleValue())
+                - Math.max(a.get(FACE.BBOX_X)
+                            .doubleValue(), b.get(FACE.BBOX_X)
+                                             .doubleValue());
+        double height = Math.min(a.get(FACE.BBOX_Y)
+                                  .doubleValue() + a.get(FACE.BBOX_H)
+                                                    .doubleValue(),
+                b.get(FACE.BBOX_Y)
+                 .doubleValue() + b.get(FACE.BBOX_H)
+                                   .doubleValue())
+                - Math.max(a.get(FACE.BBOX_Y)
+                            .doubleValue(), b.get(FACE.BBOX_Y)
+                                             .doubleValue());
         if (width <= 0 || height <= 0) {
             return 0;
         }
         double shared = width * height;
-        double total  = a.get(FACE.BBOX_W).doubleValue() * a.get(FACE.BBOX_H).doubleValue()
-                + b.get(FACE.BBOX_W).doubleValue() * b.get(FACE.BBOX_H).doubleValue() - shared;
+        double total = a.get(FACE.BBOX_W)
+                        .doubleValue() * a.get(FACE.BBOX_H)
+                                          .doubleValue()
+                + b.get(FACE.BBOX_W)
+                   .doubleValue() * b.get(FACE.BBOX_H)
+                                     .doubleValue() - shared;
         return shared / total;
     }
 }

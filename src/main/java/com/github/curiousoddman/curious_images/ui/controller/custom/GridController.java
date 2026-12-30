@@ -1,48 +1,48 @@
 package com.github.curiousoddman.curious_images.ui.controller.custom;
 
-import org.kordamp.ikonli.javafx.FontIcon;
-import javafx.util.Duration;
-import javafx.scene.layout.VBox;
-import javafx.scene.control.ProgressIndicator;
-import javafx.animation.PauseTransition;
-import lombok.Getter;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.KeyCode;
-import javafx.scene.control.skin.VirtualFlow;
-import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
-import com.github.curiousoddman.curious_images.model.ViewContext;
-import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
-import com.github.curiousoddman.curious_images.ui.util.MediaActions;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.Media;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
 import com.github.curiousoddman.curious_images.ui.FxmlLoader;
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridModel;
 import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailReadyEventListener;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridCallbacks;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoGridRow;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.PhotoRowCell;
 import com.github.curiousoddman.curious_images.ui.nodes.photogrid.RubberBandSelection;
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.ui.util.MediaActions;
 import com.github.curiousoddman.curious_images.ui.util.UiUtils;
 import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
+import javafx.animation.PauseTransition;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.Slider;
-import javafx.scene.Node;
+import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -74,10 +74,10 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
 
     private static final int GRID_METRICS_DEBOUNCE_MS = 150;
 
-    private final FxmlLoader     fxmlLoader;
-    private final ThumbnailUtils thumbnailUtils;
-    private final ThumbnailService thumbnailService;
-    private final MediaActions   mediaActions;
+    private final FxmlLoader          fxmlLoader;
+    private final ThumbnailUtils      thumbnailUtils;
+    private final ThumbnailService    thumbnailService;
+    private final MediaActions        mediaActions;
     private final MissingMediaService missingMediaService;
 
     /**
@@ -229,8 +229,8 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         }
         int first = flow.getFirstVisibleCell()
                         .getIndex();
-        int last  = flow.getLastVisibleCell()
-                        .getIndex();
+        int last = flow.getLastVisibleCell()
+                       .getIndex();
         // The rows at either edge may be only partly on screen
         if (row <= first) {
             listView.scrollTo(row);
@@ -257,8 +257,8 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
         if (kept.size() == photoGridModel.size()) {
             return;
         }
-        VirtualFlow<?> flow  = (VirtualFlow<?>) listView.lookup(".virtual-flow");
-        int            first = flow == null || flow.getFirstVisibleCell() == null
+        VirtualFlow<?> flow = (VirtualFlow<?>) listView.lookup(".virtual-flow");
+        int first = flow == null || flow.getFirstVisibleCell() == null
                 ? 0
                 : flow.getFirstVisibleCell()
                       .getIndex();
@@ -379,7 +379,7 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
             log.warn("Cannot open video {} — no absolute path on record", video.getId());
             return;
         }
-        File file = new File(absolutePath);
+        File    file    = new File(absolutePath);
         boolean present = file.isFile();
         Flow.begin()
             .bg(() -> missingMediaService.report(Map.of(video.getId(), present)))
@@ -556,11 +556,13 @@ public class GridController implements Initializable, PhotoGridCallbacks, Thumbn
     private void requestForScreen(List<GridCellData> photos) {
         List<Long> wanted = new ArrayList<>();
         for (GridCellData photo : photos) {
-            if (!photo.thumbnail().isPending()) {
+            if (!photo.thumbnail()
+                      .isPending()) {
                 continue;
             }
             if (thumbnailService.isFailed(photo.mediaId())) {
-                photo.thumbnail().setUnavailable();
+                photo.thumbnail()
+                     .setUnavailable();
             } else {
                 wanted.add(photo.mediaId());
             }

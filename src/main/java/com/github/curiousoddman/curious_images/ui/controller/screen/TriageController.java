@@ -1,8 +1,10 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumPhotoRecord;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry;
 import com.github.curiousoddman.curious_images.event.model.CustomAlbumUpdatedEvent;
+import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.PhotoRefinementState;
@@ -14,50 +16,48 @@ import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellController;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridManager;
+import com.github.curiousoddman.curious_images.ui.nodes.triage.ZoomablePhotoPane;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import javafx.beans.property.SimpleDoubleProperty;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
-import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
-import com.github.curiousoddman.curious_images.ui.nodes.triage.ZoomablePhotoPane;
 import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import org.springframework.context.event.EventListener;
-import java.io.File;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import javafx.fxml.FXML;
-import javafx.fxml.Initializable;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -82,7 +82,9 @@ public class TriageController implements Initializable {
     private static final double TILE_SIZE_MAX = 640.0;
     private static final double VIEW_ZOOM_MAX = 8.0;
     private static final double ZOOM_STEP     = 1.15;
-    /** Originals are decoded no larger than this, to bound memory. */
+    /**
+     * Originals are decoded no larger than this, to bound memory.
+     */
     private static final int    DECODE_SIZE   = 3000;
     private static final int    IMAGE_CACHE   = 12;
 
@@ -122,25 +124,25 @@ public class TriageController implements Initializable {
     @FXML
     public HBox         assignOthersButtonsBox;
     @FXML
-    public Label     headerTitleLabel;
+    public Label        headerTitleLabel;
     @FXML
-    public Label     progressLabel;
+    public Label        progressLabel;
     @FXML
-    public Button    nextGroupButton;
+    public Button       nextGroupButton;
     @FXML
-    public Label     shortcutHintLabel;
+    public Label        shortcutHintLabel;
     @FXML
-    public FlowPane  tilesPane;
+    public FlowPane     tilesPane;
     @FXML
-    public GridPane  dragTargetsGrid;
+    public GridPane     dragTargetsGrid;
     @FXML
-    public StackPane targetTopLeft;
+    public StackPane    targetTopLeft;
     @FXML
-    public StackPane targetTopRight;
+    public StackPane    targetTopRight;
     @FXML
-    public StackPane targetBottomLeft;
+    public StackPane    targetBottomLeft;
     @FXML
-    public StackPane targetBottomRight;
+    public StackPane    targetBottomRight;
 
     private Stage stage;
 
@@ -149,7 +151,9 @@ public class TriageController implements Initializable {
     private int        groupIndex;
     private long       currentGroupId;
 
-    /** Photos of the current group that still need a decision, in display order. */
+    /**
+     * Photos of the current group that still need a decision, in display order.
+     */
     private final Map<Long, GridCellData>       remaining = new LinkedHashMap<>();
     private final Map<Long, Node>               tileNodes = new HashMap<>();
     private final Map<Long, GridCellController> tileCells = new HashMap<>();
@@ -427,7 +431,9 @@ public class TriageController implements Initializable {
         return frame;
     }
 
-    /** The thumbnail at once, replaced by the original as soon as that has decoded. */
+    /**
+     * The thumbnail at once, replaced by the original as soon as that has decoded.
+     */
     private void showBestImage(ZoomablePhotoPane pane, GridCellData data) {
         Image thumbnail = data.image();
         pane.show(thumbnail, 0); // thumbnails are already upright
@@ -440,9 +446,9 @@ public class TriageController implements Initializable {
         Image original = originals.computeIfAbsent(path, p -> new Image(new File(p).toURI()
                                                                                    .toString(),
                 DECODE_SIZE, DECODE_SIZE, true, true, true));
-        Integer degrees  = data.media()
-                               .getRotationDegrees();
-        double  rotation = degrees == null ? 0 : degrees;
+        Integer degrees = data.media()
+                              .getRotationDegrees();
+        double rotation = degrees == null ? 0 : degrees;
         if (original.getProgress() >= 1) {
             if (!original.isError()) {
                 pane.show(original, rotation);
@@ -552,12 +558,12 @@ public class TriageController implements Initializable {
     }
 
     private void updateHint() {
-        boolean              grid    = gridModeToggle.isSelected();
+        boolean grid = gridModeToggle.isSelected();
         List<ShortcutAction> actions = grid
                 ? List.of(ShortcutAction.TRIAGE_MARK_NO, ShortcutAction.TRIAGE_MARK_RATHER_NO,
-                          ShortcutAction.TRIAGE_MARK_RATHER_YES, ShortcutAction.TRIAGE_MARK_YES)
+                ShortcutAction.TRIAGE_MARK_RATHER_YES, ShortcutAction.TRIAGE_MARK_YES)
                 : List.of(ShortcutAction.VIEWER_MARK_NO, ShortcutAction.VIEWER_MARK_RATHER_NO,
-                          ShortcutAction.VIEWER_MARK_RATHER_YES, ShortcutAction.VIEWER_MARK_YES);
+                ShortcutAction.VIEWER_MARK_RATHER_YES, ShortcutAction.VIEWER_MARK_YES);
         List<String> keys = actions.stream()
                                    .map(a -> shortcutRegistry.resolve(a)
                                                              .getDisplayText())

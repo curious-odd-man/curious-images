@@ -1,6 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.nodes.sections;
 
-import javafx.scene.control.Tooltip;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -8,6 +7,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 
 import java.util.ArrayList;
@@ -43,7 +43,9 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
 
         void show(T item);
 
-        /** The tile no longer shows {@code item}. */
+        /**
+         * The tile no longer shows {@code item}.
+         */
         void hide(T item);
     }
 
@@ -66,7 +68,9 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
         });
     }
 
-    /** Shows these sections; the scroll position is kept. */
+    /**
+     * Shows these sections; the scroll position is kept.
+     */
     public void setSections(List<Section<T>> newSections) {
         sections = List.copyOf(newSections);
         layoutRows();
@@ -82,9 +86,11 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
         for (Section<T> section : sections) {
             rows.add(new Row<>(section, null));
             if (!collapsed.contains(section.key())) {
-                for (int i = 0; i < section.items().size(); i += columns) {
+                for (int i = 0; i < section.items()
+                                           .size(); i += columns) {
                     rows.add(new Row<>(section, section.items()
-                                                       .subList(i, Math.min(i + columns, section.items().size()))));
+                                                       .subList(i, Math.min(i + columns, section.items()
+                                                                                                .size()))));
                 }
             }
         }
@@ -111,7 +117,9 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
         layoutRows();
     }
 
-    /** Tiles may turn out wider than expected (wide buttons, another font). */
+    /**
+     * Tiles may turn out wider than expected (wide buttons, another font).
+     */
     private void widen(double width) {
         if (width > tileWidth) {
             tileWidth = width;
@@ -120,9 +128,9 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
     }
 
     private class RowCell extends ListCell<Row<T>> {
-        private final HBox         tileBox = new HBox(GAP);
-        private final List<Tile<T>> tiles  = new ArrayList<>();
-        private final List<T>       shown  = new ArrayList<>();
+        private final HBox          tileBox = new HBox(GAP);
+        private final List<Tile<T>> tiles   = new ArrayList<>();
+        private final List<T>       shown   = new ArrayList<>();
 
         private RowCell() {
             setStyle("-fx-background-color: transparent;");
@@ -134,7 +142,8 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
             List<T> items = empty || row == null || row.isHeader() ? List.of() : row.items();
             for (int i = 0; i < shown.size(); i++) {
                 if (i >= items.size() || !Objects.equals(shown.get(i), items.get(i))) {
-                    tiles.get(i).hide(shown.get(i));
+                    tiles.get(i)
+                         .hide(shown.get(i));
                 }
             }
             shown.clear();
@@ -150,20 +159,24 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
             while (tiles.size() < items.size()) {
                 Tile<T> tile = tileFactory.get();
                 tiles.add(tile);
-                tileBox.getChildren().add(tile.node());
+                tileBox.getChildren()
+                       .add(tile.node());
             }
             for (int i = 0; i < tiles.size(); i++) {
-                Node    node    = tiles.get(i).node();
+                Node    node    = tiles.get(i)
+                                       .node();
                 boolean present = i < items.size();
                 node.setVisible(present);
                 node.setManaged(present);
                 if (present) {
-                    tiles.get(i).show(items.get(i));
+                    tiles.get(i)
+                         .show(items.get(i));
                     shown.add(items.get(i));
                 }
             }
             setGraphic(tileBox);
-            Node first = tiles.getFirst().node();
+            Node first = tiles.getFirst()
+                              .node();
             Platform.runLater(() -> widen(first.prefWidth(-1)));
         }
 
@@ -173,12 +186,15 @@ public class SectionedTileView<T> extends ListView<SectionedTileView.Row<T>> {
             arrow.setTooltip(new Tooltip(collapsed.contains(section.key()) ? "Expand" : "Collapse"));
             arrow.setOnAction(e -> toggle(section.key()));
             Label title = new Label(section.title());
-            title.getStyleClass().add("bold-label");
+            title.getStyleClass()
+                 .add("bold-label");
             title.setOnMouseClicked(e -> toggle(section.key()));
             HBox header = new HBox(GAP, arrow, title);
             header.setAlignment(Pos.CENTER_LEFT);
             if (section.actions() != null) {
-                header.getChildren().add(section.actions().get());
+                header.getChildren()
+                      .add(section.actions()
+                                  .get());
             }
             return header;
         }

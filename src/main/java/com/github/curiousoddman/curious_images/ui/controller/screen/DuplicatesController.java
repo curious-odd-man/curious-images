@@ -1,13 +1,10 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
-import org.springframework.context.ApplicationEventPublisher;
-import com.github.curiousoddman.curious_images.util.async.CancellationToken;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.ThumbnailRecord;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailUtils;
 import com.github.curiousoddman.curious_images.domain.dedupe.DuplicateResolutionService;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.DupResolveStrategy;
 import com.github.curiousoddman.curious_images.model.DuplicateGroup;
@@ -24,6 +21,8 @@ import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.DetailRow;
 import com.github.curiousoddman.curious_images.ui.controller.custom.DuplicateCellController;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
+import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
+import com.github.curiousoddman.curious_images.util.async.CancellationToken;
 import com.github.curiousoddman.curious_images.util.async.DelayedAction;
 import com.github.curiousoddman.curious_images.util.async.Flow;
 import javafx.collections.ObservableList;
@@ -38,6 +37,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -203,8 +203,8 @@ public class DuplicatesController implements Initializable {
 
                 Map<Long, Map<String, DetailRow>> allValues = getPropertiesMarkedDifferent(currentGroup);
 
-                List<Long> ids   = new ArrayList<>();
-                List<Pane> cells = new ArrayList<>();
+                List<Long>                         ids         = new ArrayList<>();
+                List<Pane>                         cells       = new ArrayList<>();
                 Map<Long, DuplicateCellController> controllers = new HashMap<>();
 
                 List<Media> groupPhotos = currentGroup
@@ -419,10 +419,12 @@ public class DuplicatesController implements Initializable {
     }
 
     private void onResolved(DuplicateGroup group, DupResolveStrategy strategy, DuplicateResolutionService.Result result) {
-        if (!result.deletedPhotoIds().isEmpty()) {
+        if (!result.deletedPhotoIds()
+                   .isEmpty()) {
             eventPublisher.publishEvent(new MediaRemovedEvent(this, Set.copyOf(result.deletedPhotoIds()), null));
         }
-        if (!result.failures().isEmpty()) {
+        if (!result.failures()
+                   .isEmpty()) {
             PhotoFailure.displayAlert(result.failures(), dupliacteItemsVbox);
         }
         int index = knownGroups.indexOf(group);
@@ -431,13 +433,16 @@ public class DuplicatesController implements Initializable {
         }
         List<MediaWithThumbnail> left = group.photos()
                                              .stream()
-                                             .filter(p -> !result.deletedPhotoIds().contains(p.media().getId()))
+                                             .filter(p -> !result.deletedPhotoIds()
+                                                                 .contains(p.media()
+                                                                            .getId()))
                                              .toList();
         if (strategy == DupResolveStrategy.KEEP_ALL || left.size() < 2) {
             knownGroups.remove(index);
         } else {
             knownGroups.set(index, new DuplicateGroup(group.groupId(), group.extension(), group.pixelHash(), left));
-            if (result.failures().isEmpty()) {
+            if (result.failures()
+                      .isEmpty()) {
                 index++;
             }
         }

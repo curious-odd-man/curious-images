@@ -29,8 +29,8 @@ import java.util.List;
 public class VideoFrameSampler {
 
     /**
-     * @param videoFile          absolute path to the video file
-     * @param sampleCount        configured max number of frames to sample
+     * @param videoFile   absolute path to the video file
+     * @param sampleCount configured max number of frames to sample
      * @param minInterval configured minimum spacing between samples, in seconds
      * @return sampled frames in chronological order; empty if the video couldn't be opened at all
      * (never throws for one bad file — same contract as the rest of the video-decode pipeline)

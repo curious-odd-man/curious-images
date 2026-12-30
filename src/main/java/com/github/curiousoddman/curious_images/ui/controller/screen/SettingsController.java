@@ -1,6 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import org.kordamp.ikonli.javafx.FontIcon;
 import com.github.curiousoddman.curious_images.config.AiConfig;
 import com.github.curiousoddman.curious_images.config.AiExecutionProvider;
 import com.github.curiousoddman.curious_images.config.AiSettingsService;
@@ -31,6 +30,7 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;

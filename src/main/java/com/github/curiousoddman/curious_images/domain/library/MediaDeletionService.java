@@ -11,7 +11,6 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -77,8 +76,8 @@ public class MediaDeletionService {
      */
     public Plan planFolder(long folderId) {
         FolderTree.Snapshot snapshot = folderTree.load();
-        FolderTree.Folder   folder   = snapshot.folders()
-                                               .get(folderId);
+        FolderTree.Folder folder = snapshot.folders()
+                                           .get(folderId);
         return plan(fileRepository.findByFolderIds(snapshot.subtree(folderId)), folder == null ? null : folder.path());
     }
 
@@ -109,10 +108,10 @@ public class MediaDeletionService {
      * @param permanentlyToo whether the user agreed to permanently delete {@link Plan#unrecyclable()}
      */
     public Outcome delete(Plan plan, boolean permanentlyToo) {
-        Set<Long>    removed  = new LinkedHashSet<>();
-        List<String> failures = new ArrayList<>();
-        Set<Long>    folders  = new LinkedHashSet<>();
-        List<MediaFile> files = new ArrayList<>(plan.recyclable());
+        Set<Long>       removed  = new LinkedHashSet<>();
+        List<String>    failures = new ArrayList<>();
+        Set<Long>       folders  = new LinkedHashSet<>();
+        List<MediaFile> files    = new ArrayList<>(plan.recyclable());
         if (permanentlyToo) {
             files.addAll(plan.unrecyclable());
         }

@@ -40,7 +40,7 @@ public class FolderDuplicateGroupingService {
 
     /**
      * @return every qualifying folder pair, sorted by {@link FolderDuplicatePair#groupCount()}
-     *         descending — pairs with the most duplicate groups (the biggest cleanup win) first.
+     * descending — pairs with the most duplicate groups (the biggest cleanup win) first.
      */
     public List<FolderDuplicatePair> buildFolderPairs() {
         return buildFolderPairs(duplicateGroupRepository.findAllGroupsWithMembers());
@@ -55,13 +55,14 @@ public class FolderDuplicateGroupingService {
 
         for (DuplicateGroup group : allGroups) {
             Set<Long> folderIds = group.photos()
-                                        .stream()
-                                        .map(pwt -> pwt.media().getFolderId())
-                                        .collect(Collectors.toSet());
+                                       .stream()
+                                       .map(pwt -> pwt.media()
+                                                      .getFolderId())
+                                       .collect(Collectors.toSet());
             if (folderIds.size() != 2) {
                 continue;
             }
-            var it = folderIds.iterator();
+            var     it  = folderIds.iterator();
             PairKey key = PairKey.of(it.next(), it.next());
             byPair.computeIfAbsent(key, k -> new ArrayList<>())
                   .add(group);
@@ -69,8 +70,8 @@ public class FolderDuplicateGroupingService {
 
         List<FolderDuplicatePair> result = new ArrayList<>();
         for (Map.Entry<PairKey, List<DuplicateGroup>> entry : byPair.entrySet()) {
-            PairKey               key    = entry.getKey();
-            List<DuplicateGroup>  groups = entry.getValue();
+            PairKey              key    = entry.getKey();
+            List<DuplicateGroup> groups = entry.getValue();
             result.add(new FolderDuplicatePair(
                     key.lowId(), pathOf(groups, key.lowId()),
                     key.highId(), pathOf(groups, key.highId()),
@@ -79,7 +80,7 @@ public class FolderDuplicateGroupingService {
         }
 
         result.sort(Comparator.comparingInt(FolderDuplicatePair::groupCount)
-                               .reversed());
+                              .reversed());
         return result;
     }
 
@@ -90,14 +91,18 @@ public class FolderDuplicateGroupingService {
      */
     private static String pathOf(List<DuplicateGroup> groups, long folderId) {
         return groups.stream()
-                      .flatMap(g -> g.photos().stream())
-                      .filter(pwt -> folderId == pwt.media().getFolderId())
-                      .findFirst()
-                      .map(pwt -> {
-                          File parent = new File(pwt.media().getAbsolutePath()).getParentFile();
-                          return parent == null ? pwt.media().getAbsolutePath() : parent.getAbsolutePath();
-                      })
-                      .orElse("(unknown folder)");
+                     .flatMap(g -> g.photos()
+                                    .stream())
+                     .filter(pwt -> folderId == pwt.media()
+                                                   .getFolderId())
+                     .findFirst()
+                     .map(pwt -> {
+                         File parent = new File(pwt.media()
+                                                   .getAbsolutePath()).getParentFile();
+                         return parent == null ? pwt.media()
+                                                    .getAbsolutePath() : parent.getAbsolutePath();
+                     })
+                     .orElse("(unknown folder)");
     }
 
     private record PairKey(long lowId, long highId) {

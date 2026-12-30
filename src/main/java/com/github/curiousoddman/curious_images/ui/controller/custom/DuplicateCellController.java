@@ -48,7 +48,7 @@ public class DuplicateCellController implements Initializable {
     private CheckBox  checkBox;
 
     private List<Media> groupPhotos;
-    private int                currentIndex;
+    private int         currentIndex;
 
     private final FxmlLoader fxmlLoader;
 

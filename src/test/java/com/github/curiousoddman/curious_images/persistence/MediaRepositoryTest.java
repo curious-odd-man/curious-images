@@ -9,7 +9,6 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static com.github.curiousoddman.curious_images.dbobj.Tables.PHOTO;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,8 +30,8 @@ class MediaRepositoryTest extends AbstractRepositoryH2Test {
 
     @Test
     void insertPhotoThenFindByAbsolutePathRoundTrips() {
-        MediaRepository repository = new MediaRepository(dsl, new TimeProvider());
-        long            folderId   = aFolderId();
+        MediaRepository repository  = new MediaRepository(dsl, new TimeProvider());
+        long            folderId    = aFolderId();
         LocalDateTime   now         = LocalDateTime.of(2024, 6, 1, 12, 0);
         LocalDateTime   captureDate = LocalDateTime.of(2023, 6, 15, 14, 30);
 

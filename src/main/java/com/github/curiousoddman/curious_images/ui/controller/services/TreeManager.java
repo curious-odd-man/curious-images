@@ -1,9 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
-import java.util.Set;
-import java.util.HashSet;
-import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.AlbumRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.CustomAlbumRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FolderRecord;
@@ -12,6 +8,8 @@ import com.github.curiousoddman.curious_images.dbobj.tables.records.PersonRecord
 import com.github.curiousoddman.curious_images.event.model.AiPipelineCompleteEvent;
 import com.github.curiousoddman.curious_images.event.model.ImportStatsUpdatedEvent;
 import com.github.curiousoddman.curious_images.event.model.LibraryUpdatedEvent;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
 import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
 import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
 import com.github.curiousoddman.curious_images.model.ImportJobStats;
@@ -38,11 +36,13 @@ import org.springframework.stereotype.Component;
 import java.time.Month;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.sun.javafx.util.Utils.runOnFxThread;
 
@@ -314,7 +314,7 @@ public class TreeManager {
      * no longer exists, its closest remaining ancestor is selected and shown.
      */
     private void replaceRoot(TreeItem<LibraryTreeNode> newRoot, boolean reloadView) {
-        TreeItem<LibraryTreeNode> oldRoot  = libraryTreeView.getRoot();
+        TreeItem<LibraryTreeNode> oldRoot = libraryTreeView.getRoot();
         TreeItem<LibraryTreeNode> selected = libraryTreeView.getSelectionModel()
                                                             .getSelectedItem();
         List<String> selectedPath = new ArrayList<>();

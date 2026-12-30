@@ -49,8 +49,8 @@ public final class SearchQueryParser {
             freeText.append(rawQuery, lastEnd, matcher.start());
 
             String marker = matcher.group(1);
-            String value  = matcher.group(2)
-                                   .trim();
+            String value = matcher.group(2)
+                                  .trim();
             if (!value.isEmpty()) {
                 if ("@".equals(marker)) {
                     personNames.add(value);
@@ -63,6 +63,7 @@ public final class SearchQueryParser {
         }
         freeText.append(rawQuery, lastEnd, rawQuery.length());
 
-        return new ParsedSearchQuery(personNames, tagNames, freeText.toString().trim());
+        return new ParsedSearchQuery(personNames, tagNames, freeText.toString()
+                                                                    .trim());
     }
 }

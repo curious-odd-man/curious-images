@@ -63,13 +63,13 @@ public class VideoMetadataExtractor {
 
             Integer width  = grabber.getImageWidth() > 0 ? grabber.getImageWidth() : null;
             Integer height = grabber.getImageHeight() > 0 ? grabber.getImageHeight() : null;
-            Long    durationMs = grabber.getLengthInTime() > 0
+            Long durationMs = grabber.getLengthInTime() > 0
                     ? grabber.getLengthInTime() / 1000L // JavaCV reports microseconds
                     : null;
             Double frameRate = grabber.getVideoFrameRate() > 0 ? grabber.getVideoFrameRate() : null;
             int    rotation  = extractRotationDegrees(grabber);
 
-            Map<String, String> metadata = grabber.getMetadata();
+            Map<String, String>  metadata             = grabber.getMetadata();
             CaptureDateAndSource captureDateAndSource = extractCaptureDate(metadata, file);
             Gps                  gps                  = extractGps(metadata);
 
@@ -107,7 +107,8 @@ public class VideoMetadataExtractor {
         if (codecName == null || codecName.isBlank()) {
             return null;
         }
-        return codecName.strip().toLowerCase(Locale.ROOT);
+        return codecName.strip()
+                        .toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -146,7 +147,8 @@ public class VideoMetadataExtractor {
             try {
                 OffsetDateTime parsed = OffsetDateTime.parse(creationTime.strip(), CREATION_TIME_FORMAT);
                 return new CaptureDateAndSource(
-                        parsed.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime(),
+                        parsed.atZoneSameInstant(ZoneId.systemDefault())
+                              .toLocalDateTime(),
                         CaptureDateSource.CONTAINER_METADATA);
             } catch (Exception e) {
                 log.warn("Could not parse video creation_time '{}' for {}", creationTime, file, e);
@@ -176,10 +178,10 @@ public class VideoMetadataExtractor {
             return Gps.EMPTY;
         }
         try {
-            double       lat      = Double.parseDouble(matcher.group(1));
-            double       lon      = Double.parseDouble(matcher.group(2));
-            String       altGroup = matcher.group(3);
-            Double       altitude = altGroup == null ? null : Double.parseDouble(altGroup);
+            double lat      = Double.parseDouble(matcher.group(1));
+            double lon      = Double.parseDouble(matcher.group(2));
+            String altGroup = matcher.group(3);
+            Double altitude = altGroup == null ? null : Double.parseDouble(altGroup);
             return new Gps(lat, lon, altitude);
         } catch (NumberFormatException e) {
             return Gps.EMPTY;
@@ -188,7 +190,8 @@ public class VideoMetadataExtractor {
 
     private LocalDateTime fileSystemDate(Path file) {
         try {
-            return LocalDateTime.ofInstant(Files.getLastModifiedTime(file).toInstant(), ZoneId.systemDefault());
+            return LocalDateTime.ofInstant(Files.getLastModifiedTime(file)
+                                                .toInstant(), ZoneId.systemDefault());
         } catch (IOException e) {
             log.warn("Could not read filesystem modified time for {}", file, e);
             return null;

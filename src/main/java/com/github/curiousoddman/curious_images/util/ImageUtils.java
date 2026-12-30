@@ -17,12 +17,12 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.util.Iterator;
 import java.awt.image.DataBufferByte;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Iterator;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,7 +53,7 @@ public class ImageUtils {
                                         .map(ImageUtils::decodeBytes)
                                         .map(mat -> rotateForOrientation(mat, rotationDegreeForCr2));
             }
-            Mat img = imreadRotated(sourceFile);
+            Mat     img   = imreadRotated(sourceFile);
             boolean empty = img.empty();
             if (empty) {
                 log.warn("Unable to load image or cr2 preview: {}", sourceFile);
@@ -113,7 +113,9 @@ public class ImageUtils {
         };
     }
 
-    /** Longest edge from the JPEG header, or 0 if this is not a readable JPEG. */
+    /**
+     * Longest edge from the JPEG header, or 0 if this is not a readable JPEG.
+     */
     static int jpegLongestEdge(byte[] encoded) {
         if (encoded.length < 2 || encoded[0] != (byte) 0xFF || encoded[1] != (byte) 0xD8) {
             return 0;

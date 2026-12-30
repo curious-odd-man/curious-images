@@ -37,7 +37,9 @@ public class ThumbnailGenerator {
         return new GeneratedThumbnail(target, resized.getWidth(), resized.getHeight());
     }
 
-    /** Writes beside the target and then renames, so a half-written thumbnail is never visible. */
+    /**
+     * Writes beside the target and then renames, so a half-written thumbnail is never visible.
+     */
     private static void writeSafely(BufferedImage image, Path target) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "thumb", ".tmp");
         try {

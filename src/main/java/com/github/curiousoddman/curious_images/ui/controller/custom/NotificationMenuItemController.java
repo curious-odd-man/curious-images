@@ -34,7 +34,8 @@ public class NotificationMenuItemController implements Initializable {
             messageLabel.setText(bundle.getMessage());
             for (String detail : bundle.getDetails()) {
                 Label l = new Label(detail);
-                l.getStyleClass().add(CssClasses.NOTIFICATION_TEXT);
+                l.getStyleClass()
+                 .add(CssClasses.NOTIFICATION_TEXT);
                 detailsVbox.getChildren()
                            .add(l);
             }

@@ -1,12 +1,5 @@
 package com.github.curiousoddman.curious_images.util.async.jobs;
 
-import java.util.function.Consumer;
-import java.util.Set;
-import java.nio.file.Path;
-import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
-import com.github.curiousoddman.curious_images.domain.library.LocateFilesJob;
-import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
-import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.config.AiConfig;
 import com.github.curiousoddman.curious_images.domain.ai.AiPipelineJob;
 import com.github.curiousoddman.curious_images.domain.ai.AlbumGenerationJob;
@@ -31,6 +24,9 @@ import com.github.curiousoddman.curious_images.domain.imports.metadata.StatsSess
 import com.github.curiousoddman.curious_images.domain.imports.metadata.VideoMetadataExtractor;
 import com.github.curiousoddman.curious_images.domain.index.ClipVectorIndex;
 import com.github.curiousoddman.curious_images.domain.index.FaceVectorIndex;
+import com.github.curiousoddman.curious_images.domain.library.LocateFilesJob;
+import com.github.curiousoddman.curious_images.domain.library.LocateMissingService;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
 import com.github.curiousoddman.curious_images.domain.scenegroup.SceneGroupingJob;
 import com.github.curiousoddman.curious_images.domain.scenegroup.SceneGroupingService;
 import com.github.curiousoddman.curious_images.model.AddFilesRequest;
@@ -49,6 +45,7 @@ import com.github.curiousoddman.curious_images.persistence.ImportRootRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaHashRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
+import com.github.curiousoddman.curious_images.persistence.MissingMediaRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoPreviewRepository;
 import com.github.curiousoddman.curious_images.persistence.PhotoTagRepository;
 import com.github.curiousoddman.curious_images.util.ImageUtils;
@@ -57,7 +54,10 @@ import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 
 @Component
 @RequiredArgsConstructor

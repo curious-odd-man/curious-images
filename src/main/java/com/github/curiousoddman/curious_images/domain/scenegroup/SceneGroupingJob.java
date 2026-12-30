@@ -30,7 +30,7 @@ public class SceneGroupingJob extends BackgroundJob {
     public static final String SCENE_GROUPING = "Scene Grouping";
 
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
-    private final SceneGroupingService        sceneGroupingService;
+    private final SceneGroupingService       sceneGroupingService;
 
     @Override
     public String getProcessName() {

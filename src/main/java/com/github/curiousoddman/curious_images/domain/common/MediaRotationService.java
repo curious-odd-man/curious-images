@@ -2,6 +2,7 @@ package com.github.curiousoddman.curious_images.domain.common;
 
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.domain.ai.PersonCorrectionService;
+import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import com.github.curiousoddman.curious_images.domain.index.ClipVectorIndex;
 import com.github.curiousoddman.curious_images.domain.index.FaceVectorIndex;
 import com.github.curiousoddman.curious_images.model.Media;
@@ -14,7 +15,6 @@ import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepo
 import com.github.curiousoddman.curious_images.persistence.MediaMetadataEditRepository.Field;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
-import com.github.curiousoddman.curious_images.domain.common.thumbnail.ThumbnailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jooq.DSLContext;
@@ -72,7 +72,7 @@ public class MediaRotationService {
     private final PersonCorrectionService     personCorrectionService;
     private final FaceVectorIndex             faceVectorIndex;
     private final ClipVectorIndex             clipVectorIndex;
-    private final ThumbnailService thumbnailService;
+    private final ThumbnailService            thumbnailService;
     private final TimeProvider                timeProvider;
 
     /**

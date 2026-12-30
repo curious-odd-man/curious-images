@@ -40,7 +40,8 @@ import java.util.concurrent.Semaphore;
 @Component
 @RequiredArgsConstructor
 public class ThumbnailService {
-    static final int PARALLELISM = Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 4);
+    static final int PARALLELISM = Math.clamp(Runtime.getRuntime()
+                                                     .availableProcessors() - 1, 1, 4);
 
     private final MediaRepository           mediaRepository;
     private final ThumbnailRepository       thumbnailRepository;
@@ -50,13 +51,18 @@ public class ThumbnailService {
     private final TimeProvider              timeProvider;
     private final ApplicationEventPublisher eventPublisher;
 
-    /** Limits how many decoded images are in memory. */
+    /**
+     * Limits how many decoded images are in memory.
+     */
     private final Semaphore       slots      = new Semaphore(PARALLELISM);
     private final Object          sourceDisk = new Object();
     private final Set<Long>       inProgress = ConcurrentHashMap.newKeySet();
     private final Set<Long>       failed     = ConcurrentHashMap.newKeySet();
     private final ExecutorService workers    = Executors.newFixedThreadPool(PARALLELISM,
-            Thread.ofPlatform().daemon().name("thumbnail-", 1).factory());
+            Thread.ofPlatform()
+                  .daemon()
+                  .name("thumbnail-", 1)
+                  .factory());
 
     // The queue; guarded by this
     private final Set<Long> onScreen = new LinkedHashSet<>();
@@ -75,7 +81,9 @@ public class ThumbnailService {
         start();
     }
 
-    /** Adds to the current request without replacing it. */
+    /**
+     * Adds to the current request without replacing it.
+     */
     public void alsoRequest(Collection<Long> mediaIds) {
         synchronized (this) {
             rest.addAll(mediaIds);
@@ -83,7 +91,9 @@ public class ThumbnailService {
         start();
     }
 
-    /** These have just come on screen and need a thumbnail: do them before anything else. */
+    /**
+     * These have just come on screen and need a thumbnail: do them before anything else.
+     */
     public void prioritize(Collection<Long> mediaIds) {
         synchronized (this) {
             onScreen.addAll(mediaIds);
@@ -91,12 +101,16 @@ public class ThumbnailService {
         start();
     }
 
-    /** These have left the screen; they wait their turn with the rest, if they are part of it. */
+    /**
+     * These have left the screen; they wait their turn with the rest, if they are part of it.
+     */
     public synchronized void deprioritize(Collection<Long> mediaIds) {
         onScreen.removeAll(mediaIds);
     }
 
-    /** Re-creates one thumbnail (after rotation) without disturbing what a view has asked for. */
+    /**
+     * Re-creates one thumbnail (after rotation) without disturbing what a view has asked for.
+     */
     public void regenerate(long mediaId) {
         Flow.begin()
             .bg(() -> mediaRepository.findMediaByIdIn(List.of(mediaId))
@@ -104,7 +118,9 @@ public class ThumbnailService {
             .run();
     }
 
-    /** Whether the last attempt to generate this thumbnail failed. */
+    /**
+     * Whether the last attempt to generate this thumbnail failed.
+     */
     public boolean isFailed(long mediaId) {
         return failed.contains(mediaId);
     }
@@ -169,7 +185,9 @@ public class ThumbnailService {
                        .forEach(this::generateOne);
     }
 
-    /** Reads the source on the calling thread, then hands the rest to a worker. */
+    /**
+     * Reads the source on the calling thread, then hands the rest to a worker.
+     */
     private void generateOne(Media item) {
         long id = item.getId();
         slots.acquireUninterruptibly();
@@ -225,7 +243,8 @@ public class ThumbnailService {
 
     private void write(long mediaId, Path file, BufferedImage image) throws IOException {
         GeneratedThumbnail thumbnail = thumbnailGenerator.writeThumbnail(image, file, ThumbnailGenerator.LONGEST_EDGE);
-        thumbnailRepository.upsertQuery(mediaId, thumbnail.cachePath().toString(),
+        thumbnailRepository.upsertQuery(mediaId, thumbnail.cachePath()
+                                                          .toString(),
                                    thumbnail.width(), thumbnail.height(), timeProvider.now())
                            .execute();
         eventPublisher.publishEvent(new ThumbnailsReadyEvent(this, Set.of(mediaId)));

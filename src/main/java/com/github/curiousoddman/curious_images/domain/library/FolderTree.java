@@ -47,9 +47,9 @@ public class FolderTree {
         Map<Long, List<Long>> children = new HashMap<>();
         dsl.selectFrom(FOLDER)
            .forEach(r -> {
-               Path root = roots.get(r.getImportRootId());
+               Path   root     = roots.get(r.getImportRootId());
                String relative = r.getRelativePath();
-               Path path = relative == null || relative.isEmpty() ? root : root.resolve(relative);
+               Path   path     = relative == null || relative.isEmpty() ? root : root.resolve(relative);
                folders.put(r.getId(), new Folder(r.getId(), r.getImportRootId(), r.getParentFolderId(), path));
                if (r.getParentFolderId() != null) {
                    children.computeIfAbsent(r.getParentFolderId(), k -> new ArrayList<>())

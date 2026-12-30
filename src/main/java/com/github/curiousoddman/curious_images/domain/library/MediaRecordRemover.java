@@ -6,9 +6,6 @@ import com.github.curiousoddman.curious_images.domain.index.FaceVectorIndex;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jooq.DSLContext;
-import org.jooq.Field;
-import org.jooq.impl.DSL;
-import org.jooq.impl.SQLDataType;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -18,7 +15,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static com.github.curiousoddman.curious_images.dbobj.Tables.*;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.ALBUM;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.CUSTOM_ALBUM;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.DUPLICATE_GROUP;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.DUPLICATE_GROUP_MEMBER;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.FACE;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.PERSON;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.THUMBNAIL;
 
 /**
  * Forgets media completely: database rows, cached thumbnails and search index entries. Never
@@ -37,10 +41,10 @@ public class MediaRecordRemover {
         if (mediaIds.isEmpty()) {
             return;
         }
-        List<Long>   faceIds    = dsl.select(FACE.ID)
-                                     .from(FACE)
-                                     .where(FACE.MEDIA_ID.in(mediaIds))
-                                     .fetch(FACE.ID);
+        List<Long> faceIds = dsl.select(FACE.ID)
+                                .from(FACE)
+                                .where(FACE.MEDIA_ID.in(mediaIds))
+                                .fetch(FACE.ID);
         List<String> cacheFiles = new ArrayList<>(dsl.select(THUMBNAIL.CACHE_PATH)
                                                      .from(THUMBNAIL)
                                                      .where(THUMBNAIL.MEDIA_ID.in(mediaIds))

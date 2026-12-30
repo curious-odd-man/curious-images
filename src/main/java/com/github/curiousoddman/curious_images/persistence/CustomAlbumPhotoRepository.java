@@ -126,8 +126,8 @@ public class CustomAlbumPhotoRepository {
         dsl.update(CUSTOM_ALBUM_PHOTO)
            .set(CUSTOM_ALBUM_PHOTO.STATE, newState.getDbValue())
            .where(keepPhotoIds.isEmpty()
-                          ? condition
-                          : condition.and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.notIn(keepPhotoIds)))
+                   ? condition
+                   : condition.and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.notIn(keepPhotoIds)))
            .execute();
     }
 

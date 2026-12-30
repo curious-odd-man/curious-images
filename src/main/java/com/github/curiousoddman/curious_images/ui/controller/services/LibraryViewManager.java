@@ -1,9 +1,7 @@
 package com.github.curiousoddman.curious_images.ui.controller.services;
 
-import static com.sun.javafx.util.Utils.runOnFxThread;
-import java.util.function.Consumer;
-import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
 import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
+import com.github.curiousoddman.curious_images.event.model.MissingStateChangedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.UiElement;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
@@ -23,9 +21,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxManage;
 import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxUnmanage;
+import static com.sun.javafx.util.Utils.runOnFxThread;
 
 @Slf4j
 @Component

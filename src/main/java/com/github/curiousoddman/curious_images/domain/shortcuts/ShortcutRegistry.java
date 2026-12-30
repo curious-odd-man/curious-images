@@ -71,7 +71,9 @@ public class ShortcutRegistry {
         return overrides.getOrDefault(action, action.defaultCombination());
     }
 
-    /** For the Keyboard Shortcuts settings tab — every action with its currently-effective binding. */
+    /**
+     * For the Keyboard Shortcuts settings tab — every action with its currently-effective binding.
+     */
     public Map<ShortcutAction, KeyCombination> currentBindings() {
         Map<ShortcutAction, KeyCombination> result = new EnumMap<>(ShortcutAction.class);
         for (ShortcutAction action : ShortcutAction.values()) {
@@ -108,7 +110,9 @@ public class ShortcutRegistry {
         return new UpdateResult(Optional.ofNullable(bumped));
     }
 
-    /** Removes any saved override, reverting the action to its compiled-in default. */
+    /**
+     * Removes any saved override, reverting the action to its compiled-in default.
+     */
     public void resetToDefault(ShortcutAction action) {
         repository.delete(action.id());
         overrides.remove(action);

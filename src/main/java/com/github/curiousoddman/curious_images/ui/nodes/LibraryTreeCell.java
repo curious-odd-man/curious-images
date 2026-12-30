@@ -1,9 +1,5 @@
 package com.github.curiousoddman.curious_images.ui.nodes;
 
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.control.Tooltip;
-import javafx.application.Platform;
-import javafx.scene.control.SeparatorMenuItem;
 import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
 import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
 import com.github.curiousoddman.curious_images.persistence.AlbumRepository;
@@ -11,18 +7,22 @@ import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository
 import com.github.curiousoddman.curious_images.ui.util.AlertHelper;
 import com.github.curiousoddman.curious_images.util.TimeProvider;
 import com.github.curiousoddman.curious_images.util.async.Flow;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
@@ -72,8 +72,8 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     private final Button    addButton  = new Button();
     private final TextField editField  = new TextField();
 
-    private final TreeActions                                   actions;
-    private       ContextMenu                                   openMenu;
+    private final TreeActions actions;
+    private       ContextMenu openMenu;
 
     private boolean editingInPlace = false;
 

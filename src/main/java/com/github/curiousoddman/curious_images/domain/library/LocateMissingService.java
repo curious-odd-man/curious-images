@@ -29,7 +29,12 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 
-import static com.github.curiousoddman.curious_images.dbobj.Tables.*;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.ALBUM;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.ALBUM_MEDIA;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.CUSTOM_ALBUM;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.CUSTOM_ALBUM_PHOTO;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.MEDIA;
+import static com.github.curiousoddman.curious_images.dbobj.Tables.THUMBNAIL;
 
 /**
  * "Locate files": searches a directory for missing media and points the library at what it finds.
@@ -76,8 +81,8 @@ public class LocateMissingService {
         targets.removeIf(t -> !missingService.isMissing(t.id()));
         targets.sort(Comparator.comparingLong(MediaFile::id));
 
-        Path                         root       = directory.toAbsolutePath()
-                                                           .normalize();
+        Path root = directory.toAbsolutePath()
+                             .normalize();
         Map<String, List<Candidate>> candidates = scan(root, targets, cancelled);
         Map<Path, String>            hashes     = new HashMap<>();
         fingerprint(targets, candidates, hashes, cancelled, progress);
@@ -196,7 +201,7 @@ public class LocateMissingService {
      */
     private Candidate pick(MediaFile target, List<Candidate> candidates, Map<Path, String> hashes,
                            Set<Path> used, Map<String, Long> libraryPaths) {
-        Path   old    = Path.of(target.path());
+        Path old = Path.of(target.path());
         String parent = old.getParent() == null || old.getParent()
                                                       .getFileName() == null
                 ? ""
@@ -303,11 +308,11 @@ public class LocateMissingService {
                                    .where(CUSTOM_ALBUM_PHOTO.PHOTO_ID.eq(oldId))
                                    .fetch(CUSTOM_ALBUM_PHOTO.CUSTOM_ALBUM_ID)) {
                 if (!ctx.fetchExists(CUSTOM_ALBUM_PHOTO, CUSTOM_ALBUM_PHOTO.CUSTOM_ALBUM_ID.eq(albumId)
-                                                                                    .and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.eq(keptId)))) {
+                                                                                           .and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.eq(keptId)))) {
                     ctx.update(CUSTOM_ALBUM_PHOTO)
                        .set(CUSTOM_ALBUM_PHOTO.PHOTO_ID, keptId)
                        .where(CUSTOM_ALBUM_PHOTO.CUSTOM_ALBUM_ID.eq(albumId)
-                                                         .and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.eq(oldId)))
+                                                                .and(CUSTOM_ALBUM_PHOTO.PHOTO_ID.eq(oldId)))
                        .execute();
                 }
             }

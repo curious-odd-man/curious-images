@@ -1,22 +1,22 @@
 package com.github.curiousoddman.curious_images.ui.controller.screen;
 
-import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
-import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
-import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.dbobj.tables.records.PersonRecord;
 import com.github.curiousoddman.curious_images.domain.ai.PersonCorrectionService;
+import com.github.curiousoddman.curious_images.event.model.MediaRemovedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.event.model.TreeViewUpdateEvent;
 import com.github.curiousoddman.curious_images.event.payload.TreeViewUpdatePayload;
 import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.Media;
+import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.persistence.FaceRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.PersonRepository;
 import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridController;
+import com.github.curiousoddman.curious_images.ui.controller.services.LibraryContentListener;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridManager;
 import com.github.curiousoddman.curious_images.ui.controller.services.ThumbnailReadyEventListener;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
@@ -173,9 +173,9 @@ public class PersonDetailController implements Initializable, ThumbnailReadyEven
                                      .map(FaceRecord::getMediaId)
                                      .toList()));
                 List<Media> photos = mediaRepository.findMediaInOrder(mediaIds)
-                                             .stream()
-                                             .sorted(PersonDetailController::compareByDate)
-                                             .toList();
+                                                    .stream()
+                                                    .sorted(PersonDetailController::compareByDate)
+                                                    .toList();
 
                 // Thumbnails are no longer prefetched in bulk here — the virtualized grid looks
                 // them up (and triggers generation for whatever's missing) per visible row, see

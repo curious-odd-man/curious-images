@@ -30,8 +30,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static com.github.curiousoddman.curious_images.util.ImageUtils.loadImageOriented;
 import static com.github.curiousoddman.curious_images.util.FileUtils.extensionOf;
+import static com.github.curiousoddman.curious_images.util.ImageUtils.loadImageOriented;
 
 @Slf4j
 @Disabled       // FIXME

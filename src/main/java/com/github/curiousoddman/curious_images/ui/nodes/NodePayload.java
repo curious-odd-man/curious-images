@@ -9,7 +9,7 @@ package com.github.curiousoddman.curious_images.ui.nodes;
  * {@link AlbumPayload}    — node maps to an {@code ALBUM} row; selecting it loads album photos.
  * {@link PersonPayload}   — node maps to a {@code PERSON} row; selecting it loads that person's photos.
  * {@link CustomAlbumPayload} — node maps to a {@code CUSTOM_ALBUM} row; selecting it shows the
- *                              refined/unrefined/triage views for that user-created album.
+ * refined/unrefined/triage views for that user-created album.
  */
 public sealed interface NodePayload
         permits NodePayload.FolderPayload,

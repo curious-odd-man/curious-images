@@ -6,7 +6,12 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import com.github.curiousoddman.curious_images.util.async.jobs.IrrecoverableIterationException;
 import lombok.RequiredArgsConstructor;
-import org.opencv.core.*;
+import org.opencv.core.Core;
+import org.opencv.core.CvType;
+import org.opencv.core.Mat;
+import org.opencv.core.Rect;
+import org.opencv.core.Scalar;
+import org.opencv.core.Size;
 import org.opencv.dnn.Dnn;
 import org.opencv.imgproc.Imgproc;
 import org.springframework.stereotype.Component;
@@ -64,8 +69,8 @@ public class ClipImageEncoder {
                 new Scalar(0, 0, 0), false, false);
         floatMat.release();
 
-        int numFloats = 3 * CLIP_SIZE * CLIP_SIZE;
-        float[] flat = blobToFloatArray(blob, numFloats);
+        int     numFloats = 3 * CLIP_SIZE * CLIP_SIZE;
+        float[] flat      = blobToFloatArray(blob, numFloats);
         blob.release();
 
         try (OnnxTensor tensor = OnnxTensor.createTensor(
