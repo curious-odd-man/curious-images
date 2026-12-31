@@ -1,5 +1,6 @@
 package com.github.curiousoddman.curious_images.domain.library;
 
+import com.github.curiousoddman.curious_images.dbobj.tables.records.FaceRecord;
 import com.github.curiousoddman.curious_images.domain.ai.PersonCorrectionService;
 import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.persistence.FaceRepository;
@@ -52,7 +53,7 @@ public class AlbumRemovalService {
                     faceRepository.findByPersonId(personId)
                                   .stream()
                                   .filter(face -> mediaIds.contains(face.getMediaId()))
-                                  .map(face -> face.getId())
+                                  .map(FaceRecord::getId)
                                   .toList());
         }
     }

@@ -25,6 +25,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TreeItem;
 import javafx.scene.input.ContextMenuEvent;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.stereotype.Component;
 
@@ -80,13 +81,7 @@ public class GridContextMenu {
         MenuItem rotate180 = new MenuItem("Rotate 180°", new FontIcon(ARROW_REPEAT));
         rotate180.setOnAction(ev -> rotateCurrentPhoto(media, Rotate.ROTATE_180));
 
-        MenuItem setRotation = new MenuItem("Set rotation...", new FontIcon("bi-bounding-box"));
-        setRotation.setOnAction(ev -> MetadataEditDialogs
-                .askRotationDegrees(parent.getScene()
-                                          .getWindow(), media.getRotationDegrees() != null ? media.getRotationDegrees() : 0)
-                .ifPresent(degrees -> Flow.begin()
-                                          .bg(() -> photoRotationService.rotateAbsolute(media.getId(), Rotate.of(degrees)))
-                                          .report("Could not set the rotation")));
+        MenuItem setRotation = getMenuItem(media, parent);
 
         MenuItem setCaptureDate = new MenuItem("Set capture date...", new FontIcon("bi-calendar-event"));
         setCaptureDate.setOnAction(ev -> MetadataEditDialogs
@@ -111,6 +106,17 @@ public class GridContextMenu {
                            new SeparatorMenuItem(), deleteItem(parent, Set.of(media.getId()), context, onRemoved, "Delete..."));
         contextMenu.show(parent, e.getScreenX(), e.getScreenY());
         return contextMenu;
+    }
+
+    private @NonNull MenuItem getMenuItem(Media media, Parent parent) {
+        MenuItem setRotation = new MenuItem("Set rotation...", new FontIcon("bi-bounding-box"));
+        setRotation.setOnAction(ev -> MetadataEditDialogs
+                .askRotationDegrees(parent.getScene()
+                                          .getWindow(), media.getRotationDegrees() != null ? media.getRotationDegrees() : 0)
+                .ifPresent(degrees -> Flow.begin()
+                                          .bg(() -> photoRotationService.rotateAbsolute(media.getId(), Rotate.of(degrees)))
+                                          .report("Could not set the rotation")));
+        return setRotation;
     }
 
     /**
@@ -151,21 +157,9 @@ public class GridContextMenu {
                                         .bg(() -> photoRotationService.rotateRelativeBulk(mediaIds, Rotate.ROTATE_180))
                                         .report("Could not rotate"));
 
-        MenuItem setRotation = new MenuItem("Set rotation... (" + count + " selected)", new FontIcon("bi-bounding-box"));
-        setRotation.setOnAction(ev -> MetadataEditDialogs
-                .askRotationDegrees(parent.getScene()
-                                          .getWindow(), 0)
-                .ifPresent(degrees -> Flow.begin()
-                                          .bg(() -> photoRotationService.rotateAbsoluteBulk(mediaIds, Rotate.of(degrees)))
-                                          .report("Could not set the rotation")));
+        MenuItem setRotation = getMenuItem(parent, count, mediaIds);
 
-        MenuItem setCaptureDate = new MenuItem("Set capture date... (" + count + " selected)", new FontIcon("bi-calendar-event"));
-        setCaptureDate.setOnAction(ev -> MetadataEditDialogs
-                .askCaptureDate(parent.getScene()
-                                      .getWindow(), LocalDateTime.now())
-                .ifPresent(dateTime -> Flow.begin()
-                                           .bg(() -> metadataEditService.setCaptureDateBulk(mediaIds, dateTime))
-                                           .report("Could not set the capture date")));
+        MenuItem setCaptureDate = getSetCaptureDate(parent, count, mediaIds);
 
         contextMenu.getItems()
                    .addAll(rotateCw, rotateCcw, rotate180, setRotation, new SeparatorMenuItem(), setCaptureDate);
@@ -190,6 +184,28 @@ public class GridContextMenu {
 
         contextMenu.show(parent, e.getScreenX(), e.getScreenY());
         return contextMenu;
+    }
+
+    private MenuItem getSetCaptureDate(Parent parent, int count, Set<Long> mediaIds) {
+        MenuItem setCaptureDate = new MenuItem("Set capture date... (" + count + " selected)", new FontIcon("bi-calendar-event"));
+        setCaptureDate.setOnAction(ev -> MetadataEditDialogs
+                .askCaptureDate(parent.getScene()
+                                      .getWindow(), LocalDateTime.now())
+                .ifPresent(dateTime -> Flow.begin()
+                                           .bg(() -> metadataEditService.setCaptureDateBulk(mediaIds, dateTime))
+                                           .report("Could not set the capture date")));
+        return setCaptureDate;
+    }
+
+    private MenuItem getMenuItem(Parent parent, int count, Set<Long> mediaIds) {
+        MenuItem setRotation = new MenuItem("Set rotation... (" + count + " selected)", new FontIcon("bi-bounding-box"));
+        setRotation.setOnAction(ev -> MetadataEditDialogs
+                .askRotationDegrees(parent.getScene()
+                                          .getWindow(), 0)
+                .ifPresent(degrees -> Flow.begin()
+                                          .bg(() -> photoRotationService.rotateAbsoluteBulk(mediaIds, Rotate.of(degrees)))
+                                          .report("Could not set the rotation")));
+        return setRotation;
     }
 
     /**
@@ -220,7 +236,7 @@ public class GridContextMenu {
                 payloads.forEach(payload -> collectMediaIds(payload, includeSubfolders, mediaIds));
                 return mediaIds;
             })
-            .fx(action::accept)
+            .fx(action)
             .report("Could not collect the items");
     }
 

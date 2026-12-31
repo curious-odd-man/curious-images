@@ -141,7 +141,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
     }
 
     /**
-     * Built on request rather than in {@link #updateItem}, so it reflects the current children.
+     * Built on request rather than in so it reflects the current children.
      */
     private void showAlbumMenu(ContextMenuEvent event) {
         TreeItem<LibraryTreeNode> item = getTreeItem();
@@ -183,7 +183,7 @@ public class LibraryTreeCell extends TreeCell<LibraryTreeNode> {
             MenuItem rename = menuItem("Rename", "bi-pencil", () -> Platform.runLater(this::startRename));
             rename.setAccelerator(new KeyCodeCombination(KeyCode.F2)); // shows the key beside the item
             menu.getItems()
-                .add(0, rename);
+                .addFirst(rename);
         }
         if (openMenu != null) {
             openMenu.hide();

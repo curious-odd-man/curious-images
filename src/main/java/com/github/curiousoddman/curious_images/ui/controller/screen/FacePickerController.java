@@ -159,7 +159,7 @@ public class FacePickerController implements Initializable {
                                                String title = key == UNCLUSTERED_KEY
                                                        ? "Unclustered (" + faces.size() + ")"
                                                        : "Prototype #" + key + " (" + faces.size() + " face" + (faces.size() == 1 ? "" : "s") + ")";
-                                               return new SectionedTileView.Section<FaceRecord>(key, title, null, List.copyOf(faces));
+                                               return new SectionedTileView.Section<>(key, title, null, List.copyOf(faces));
                                            })
                                            .toList());
     }

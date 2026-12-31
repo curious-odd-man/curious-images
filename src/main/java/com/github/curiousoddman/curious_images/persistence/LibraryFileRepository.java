@@ -54,7 +54,7 @@ public class LibraryFileRepository {
                       Long size = r.get(MEDIA.FILE_SIZE);
                       Long hashed = r.get(MEDIA_HASH.HASHED_FILE_SIZE) == null
                               ? null
-                              : ((Number) r.get(MEDIA_HASH.HASHED_FILE_SIZE)).longValue();
+                              : r.get(MEDIA_HASH.HASHED_FILE_SIZE);
                       return new MediaFile(
                               r.get(MEDIA.ID),
                               r.get(MEDIA.FOLDER_ID),

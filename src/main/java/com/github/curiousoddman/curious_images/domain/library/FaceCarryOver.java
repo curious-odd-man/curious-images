@@ -129,34 +129,18 @@ public class FaceCarryOver {
      * Intersection over union of the two face boxes.
      */
     private static double overlap(Record a, Record b) {
-        double width = Math.min(a.get(FACE.BBOX_X)
-                                 .doubleValue() + a.get(FACE.BBOX_W)
-                                                   .doubleValue(),
-                b.get(FACE.BBOX_X)
-                 .doubleValue() + b.get(FACE.BBOX_W)
-                                   .doubleValue())
-                - Math.max(a.get(FACE.BBOX_X)
-                            .doubleValue(), b.get(FACE.BBOX_X)
-                                             .doubleValue());
-        double height = Math.min(a.get(FACE.BBOX_Y)
-                                  .doubleValue() + a.get(FACE.BBOX_H)
-                                                    .doubleValue(),
-                b.get(FACE.BBOX_Y)
-                 .doubleValue() + b.get(FACE.BBOX_H)
-                                   .doubleValue())
-                - Math.max(a.get(FACE.BBOX_Y)
-                            .doubleValue(), b.get(FACE.BBOX_Y)
-                                             .doubleValue());
+        double width = Math.min(a.get(FACE.BBOX_X) + a.get(FACE.BBOX_W),
+                b.get(FACE.BBOX_X) + b.get(FACE.BBOX_W))
+                - Math.max(a.get(FACE.BBOX_X), b.get(FACE.BBOX_X));
+        double height = Math.min(a.get(FACE.BBOX_Y) + a.get(FACE.BBOX_H),
+                b.get(FACE.BBOX_Y) + b.get(FACE.BBOX_H))
+                - Math.max(a.get(FACE.BBOX_Y), b.get(FACE.BBOX_Y));
         if (width <= 0 || height <= 0) {
             return 0;
         }
         double shared = width * height;
-        double total = a.get(FACE.BBOX_W)
-                        .doubleValue() * a.get(FACE.BBOX_H)
-                                          .doubleValue()
-                + b.get(FACE.BBOX_W)
-                   .doubleValue() * b.get(FACE.BBOX_H)
-                                     .doubleValue() - shared;
+        double total = a.get(FACE.BBOX_W) * a.get(FACE.BBOX_H)
+                + b.get(FACE.BBOX_W) * b.get(FACE.BBOX_H) - shared;
         return shared / total;
     }
 }

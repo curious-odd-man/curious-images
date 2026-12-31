@@ -139,8 +139,11 @@ public class MediaActions {
                 .append(" already gone from disk, to be removed from the library only.");
         }
         if (plan.folder() != null) {
-            text.append("\n\nOnly photos and videos known to the library are deleted. Folders are removed only if "
-                    + "nothing is left in them.");
+            text.append("""
+                    
+                    
+                    Only photos and videos known to the library are deleted. Folders are removed only if \
+                    nothing is left in them.""");
         }
         ButtonType go = new ButtonType("Delete", ButtonBar.ButtonData.OK_DONE);
         if (ask(owner, Alert.AlertType.CONFIRMATION, "Delete", "Delete " + items(plan.count()) + "?", text.toString(), go)
@@ -290,7 +293,7 @@ public class MediaActions {
                               .forEach(ids::add);
                 return ids;
             })
-            .fx(action::accept)
+            .fx(action)
             .report("Could not list the missing files");
     }
 

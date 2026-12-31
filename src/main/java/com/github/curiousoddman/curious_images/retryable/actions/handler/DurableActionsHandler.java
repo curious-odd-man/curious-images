@@ -18,5 +18,5 @@ public abstract class DurableActionsHandler<T> {
         return (T) OBJECT_MAPPER.readValue(action.getPayload(), Class.forName(getHandledType()));
     }
 
-    public abstract void execute(PendingActionRecord action) throws Exception;
+    public abstract void execute(PendingActionRecord action);
 }

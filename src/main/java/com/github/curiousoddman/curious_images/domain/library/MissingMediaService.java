@@ -175,7 +175,7 @@ public class MissingMediaService {
             result.addAll(selfAndAncestors(snapshot, folderId));
         }
         for (Long folderId : missingRepository.findFoldersWithPresentMedia()) {
-            result.removeAll(selfAndAncestors(snapshot, folderId));
+            selfAndAncestors(snapshot, folderId).forEach(result::remove);
         }
         missingFolders = Set.copyOf(result);
     }

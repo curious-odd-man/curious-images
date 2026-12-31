@@ -456,18 +456,18 @@ public class TreeManager {
         }
         switch (event.getPayload()) {
             case TreeViewUpdatePayload.PersonRename(long personId, String newName) ->
-                    findSection(root, LibraryTreeNode.NodeType.PERSONS_ROOT).ifPresent(section ->
-                            findPersonNode(section, personId).ifPresent(item -> runOnFxThread(() ->
-                                    renameInPlace(item, newName))));
+                    findSection(root, LibraryTreeNode.NodeType.PERSONS_ROOT).flatMap(section -> findPersonNode(section, personId))
+                                                                            .ifPresent(item -> runOnFxThread(() ->
+                                                                                    renameInPlace(item, newName)));
             case TreeViewUpdatePayload.PersonDelete(long personId) ->
                     findSection(root, LibraryTreeNode.NodeType.PERSONS_ROOT).ifPresent(section ->
                             findPersonNode(section, personId).ifPresent(item ->
                                     runOnFxThread(() -> section.getChildren()
                                                                .remove(item))));
             case TreeViewUpdatePayload.AlbumRename(long albumId, String newName) ->
-                    findSection(root, LibraryTreeNode.NodeType.ALBUMS_ROOT).ifPresent(albumsSection ->
-                            findAlbumNode(albumsSection, albumId).ifPresent(item -> runOnFxThread(() ->
-                                    renameInPlace(item, newName))));
+                    findSection(root, LibraryTreeNode.NodeType.ALBUMS_ROOT).flatMap(albumsSection -> findAlbumNode(albumsSection, albumId))
+                                                                           .ifPresent(item -> runOnFxThread(() ->
+                                                                                   renameInPlace(item, newName)));
             case TreeViewUpdatePayload.CustomAlbumRename(long customAlbumId, String newName) ->
                     findSection(root, LibraryTreeNode.NodeType.ALBUMS_ROOT)
                             .flatMap(this::findCustomAlbumGroupRoot)

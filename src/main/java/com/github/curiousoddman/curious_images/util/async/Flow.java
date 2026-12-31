@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  * plain background-then-FX work (with no staleness concern) can use the same fluent chain.
  * <p>
  * Cancellation is silent: a step whose guard trips throws {@link CancellationException}, which
- * simply stops the chain — {@link #onError} never sees it, so attaching an error handler for real
+ * simply stops the chain never sees it, so attaching an error handler for real
  * failures doesn't also have to filter out routine supersession.
  */
 @Slf4j

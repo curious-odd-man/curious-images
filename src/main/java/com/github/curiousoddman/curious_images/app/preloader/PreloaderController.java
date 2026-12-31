@@ -136,7 +136,7 @@ public class PreloaderController implements Initializable {
     }
 
     private static class Album {
-        StackPane node;
+        final StackPane node;
         double    x;
 
         Album(Color color) {

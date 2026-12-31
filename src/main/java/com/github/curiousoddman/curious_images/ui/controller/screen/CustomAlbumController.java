@@ -75,7 +75,7 @@ import static com.github.curiousoddman.curious_images.ui.util.UiUtils.fxUnmanage
  * (album-refinement-feature-spec.md §7).
  * <p>
  * Refined view reuses a single embedded {@link GridController} (Phase 5). Unrefined view
- * (Phase 6) is built entirely from scene-group {@link TitledPane} sections containing
+ * (Phase 6) is built entirely from scene-group  sections containing
  * {@code photo_cell.fxml} tiles ({@link GridCellController} is {@code @Scope("prototype")}, so
  * many instances are safe — see the FXML header comment for why this deliberately does NOT use
  * more {@link GridController} instances instead).

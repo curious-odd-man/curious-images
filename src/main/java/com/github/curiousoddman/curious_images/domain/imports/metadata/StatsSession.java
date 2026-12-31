@@ -58,7 +58,7 @@ public class StatsSession implements AutoCloseable {
     }
 
     @Override
-    public void close() throws Exception {
+    public void close() {
         JobStatus finalStatus = interrupted.get()
                 ? JobStatus.INTERRUPTED
                 : (sessionHadRootLevelFailure ? JobStatus.FAILED : JobStatus.COMPLETED);

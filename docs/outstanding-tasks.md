@@ -1,19 +1,3 @@
-# Performance monitoring.
-
-I'd like to have performance monitoring built in.
-- DB queries
-- screen load times
-- processing statistics
-- anything else?
-
-I was thinking about micrometer metrics, but I'm not sure how is best to do that, given that this is the UI app, and I don't want to expose metrics outside.
-I see 2 approaches:
-1. expose metrics in logs
-2. save metrics into a database and make them visible/exportable in app.
-
-But i'm open to suggestions how is the best to keep track of this even in prod.
-
-
 # Custom album scene group merging.
 
 The split by scene is not perfect. User needs an option to manually join scenes.
