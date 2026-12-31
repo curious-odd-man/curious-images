@@ -8,6 +8,7 @@ import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.model.bundle.GridCellResources;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -75,6 +76,8 @@ public class GridCellController implements Initializable {
     public  BorderPane cellRoot;
     @FXML
     public  Label      typeImageIcon;
+    @FXML
+    public  FontIcon   typeIcon;
     @FXML
     public  Label      tagIcon;
     @FXML
@@ -148,6 +151,11 @@ public class GridCellController implements Initializable {
                 gridContextMenu.show(gridCellData.media(), cellRoot, e, context(), afterRemoval);
             }
         });
+        // Icons only on the hovered photo; they keep their space, so nothing moves
+        iconsHbox.opacityProperty()
+                 .bind(Bindings.when(cellRoot.hoverProperty())
+                               .then(1.0)
+                               .otherwise(0.0));
         if (resources instanceof GridCellResources cellResources) {
             imageDetailsConsumer = cellResources.getImageDetailsConsumer();
         }
@@ -247,6 +255,8 @@ public class GridCellController implements Initializable {
         fxManage(!data.persons()
                       .isEmpty(), faceIcon);
         fxManage(data.hasDuplicates(), duplicateIcon);
+
+        typeIcon.setIconLiteral(data.isVideo() ? "bi-camera-video-fill" : "bi-instagram");
 
         registerHoverTooltip(iconsTooltip, "Has duplicates", duplicateIcon);
         registerHoverTooltip(iconsTooltip, media.getExtension() + ": " + size(media.getFileSize()), typeImageIcon);

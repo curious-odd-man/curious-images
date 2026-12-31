@@ -625,3 +625,22 @@ FontIcon {
     -fx-border-width: 2;
     -fx-background-color: -bg-hover;
 }
+
+/* Triage grid: the frame shows which photo the number keys act on */
+.triage-tile         { -fx-border-width: 3; -fx-border-color: transparent; }
+.triage-tile:focused { -fx-border-color: -accent; }
+
+/* Scene group under the dragged one: the rows of the group together form a frame */
+.section-row                            { -fx-border-width: 2; -fx-border-color: transparent; }
+.section-row:drop                       { -fx-border-color: transparent -accent transparent -accent; }
+.section-row:drop:drop-first            { -fx-border-color: -accent -accent transparent -accent; }
+.section-row:drop:drop-last             { -fx-border-color: transparent -accent -accent -accent; }
+.section-row:drop:drop-first:drop-last  { -fx-border-color: -accent; }
+
+.missing-badge {
+    -fx-background-color: #c62828;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 2 8 2 8;
+    -fx-background-radius: 3;
+}

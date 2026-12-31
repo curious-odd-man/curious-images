@@ -1,6 +1,7 @@
 package com.github.curiousoddman.curious_images.domain.ai;
 
 import lombok.extern.slf4j.Slf4j;
+import com.github.curiousoddman.curious_images.util.FfmpegLogging;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.Frame;
 import org.bytedeco.javacv.Java2DFrameConverter;
@@ -37,6 +38,7 @@ public class VideoFrameSampler {
      */
     public List<SampledFrame> sample(Path videoFile, int sampleCount, Duration minInterval) {
         List<SampledFrame> result = new ArrayList<>();
+        FfmpegLogging.errorsOnly();
         try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(videoFile.toString())) {
             grabber.start();
             long       durationMs = grabber.getLengthInTime() / 1000L; // JavaCV reports microseconds

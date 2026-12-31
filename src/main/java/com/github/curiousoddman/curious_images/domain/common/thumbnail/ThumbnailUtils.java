@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static com.github.curiousoddman.curious_images.ui.controller.custom.GridController.MAX_THUMBNAIL_DECODE_SIZE;
@@ -32,6 +33,20 @@ public class ThumbnailUtils {
     public void updateThumbnailImage(Map<Long, GridCellController> visiblePhotoCells,
                                      Function<Long, GridCellData> gridData,
                                      ThumbnailsReadyEvent event) {
+        updateThumbnails(gridData, data -> {
+            GridCellController cell = visiblePhotoCells.get(data.mediaId());
+            if (cell != null && cell.getGridCellData() == data) {
+                cell.showImage(data);
+            }
+        }, event);
+    }
+
+    /**
+     * Records the new thumbnails in the grid data, then hands each changed entry to {@code show}.
+     */
+    public void updateThumbnails(Function<Long, GridCellData> gridData,
+                                 Consumer<GridCellData> show,
+                                 ThumbnailsReadyEvent event) {
         List<Long> ids = List.copyOf(event.getPhotoIds());
         Flow.begin()
             .bg(() -> thumbnailRepository.findByPhotoIds(ids))
@@ -51,11 +66,7 @@ public class ThumbnailUtils {
                     } else {
                         continue;
                     }
-
-                    GridCellController cell = visiblePhotoCells.get(id);
-                    if (cell != null && cell.getGridCellData() == data) {
-                        cell.showImage(data);
-                    }
+                    show.accept(data);
                 }
             })
             .run();

@@ -50,7 +50,7 @@
             <children>
                 <Label fx:id="typeImageIcon">
                     <graphic>
-                        <FontIcon styleClass="icon-type" iconLiteral="bi-instagram" />
+                        <FontIcon fx:id="typeIcon" styleClass="icon-type" iconLiteral="bi-instagram" />
                     </graphic>
                     <font>
                         <Font name="System" size="18.0" />

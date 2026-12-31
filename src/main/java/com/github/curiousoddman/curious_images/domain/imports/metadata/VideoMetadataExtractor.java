@@ -1,6 +1,7 @@
 package com.github.curiousoddman.curious_images.domain.imports.metadata;
 
 import lombok.extern.slf4j.Slf4j;
+import com.github.curiousoddman.curious_images.util.FfmpegLogging;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.springframework.stereotype.Component;
 
@@ -52,6 +53,7 @@ public class VideoMetadataExtractor {
      * @throws IOException                    if FFmpeg couldn't even open/parse the container
      */
     public ExtractedVideoMetadata extract(Path file) throws UnsupportedVideoCodecException, IOException {
+        FfmpegLogging.errorsOnly();
         FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(file.toString());
         try {
             grabber.start();

@@ -6,21 +6,15 @@ import com.github.curiousoddman.curious_images.domain.shortcuts.ShortcutRegistry
 import com.github.curiousoddman.curious_images.event.model.CustomAlbumUpdatedEvent;
 import com.github.curiousoddman.curious_images.event.model.ThumbnailsReadyEvent;
 import com.github.curiousoddman.curious_images.model.GridCellData;
-import com.github.curiousoddman.curious_images.model.LoadedFxml;
 import com.github.curiousoddman.curious_images.model.PhotoRefinementState;
 import com.github.curiousoddman.curious_images.model.ShortcutAction;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
 import com.github.curiousoddman.curious_images.persistence.SceneGroupRepository;
-import com.github.curiousoddman.curious_images.ui.FxmlLoader;
-import com.github.curiousoddman.curious_images.ui.FxmlView;
-import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellController;
 import com.github.curiousoddman.curious_images.ui.controller.services.PhotoGridManager;
 import com.github.curiousoddman.curious_images.ui.nodes.triage.ZoomablePhotoPane;
 import com.github.curiousoddman.curious_images.ui.styles.CssClasses;
 import com.github.curiousoddman.curious_images.util.async.Flow;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.SimpleDoubleProperty;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -39,7 +33,6 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -53,6 +46,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
+import com.github.curiousoddman.curious_images.domain.library.MissingMediaService;
+import com.github.curiousoddman.curious_images.ui.nodes.triage.FitTilesPane;
+import com.github.curiousoddman.curious_images.ui.nodes.triage.PhotoTile;
+import com.github.curiousoddman.curious_images.ui.util.GridContextMenu;
+import javafx.scene.control.Tooltip;
+import javafx.util.Duration;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,9 +76,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TriageController implements Initializable {
 
-    private static final double TILE_SIZE     = 160.0;
-    private static final double TILE_SIZE_MIN = 80.0;
-    private static final double TILE_SIZE_MAX = 640.0;
+    private static final double DRAG_PREVIEW  = 160.0;
+    private static final double GRID_ZOOM_MIN = 0.3;
+    private static final double GRID_ZOOM_MAX = 4.0;
     private static final double VIEW_ZOOM_MAX = 8.0;
     private static final double ZOOM_STEP     = 1.15;
     /**
@@ -88,7 +87,6 @@ public class TriageController implements Initializable {
     private static final int    DECODE_SIZE   = 3000;
     private static final int    IMAGE_CACHE   = 12;
 
-    private final FxmlLoader                 fxmlLoader;
     private final PhotoGridManager           photoGridManager;
     private final MediaRepository            mediaRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
@@ -96,6 +94,8 @@ public class TriageController implements Initializable {
     private final ShortcutRegistry           shortcutRegistry;
     private final ApplicationEventPublisher  eventPublisher;
     private final ThumbnailUtils             thumbnailUtils;
+    private final MissingMediaService        missingMediaService;
+    private final GridContextMenu            gridContextMenu;
 
     @FXML
     public BorderPane   root;
@@ -132,7 +132,7 @@ public class TriageController implements Initializable {
     @FXML
     public Label        shortcutHintLabel;
     @FXML
-    public FlowPane     tilesPane;
+    public FitTilesPane tilesPane;
     @FXML
     public GridPane     dragTargetsGrid;
     @FXML
@@ -155,11 +155,7 @@ public class TriageController implements Initializable {
      * Photos of the current group that still need a decision, in display order.
      */
     private final Map<Long, GridCellData>       remaining = new LinkedHashMap<>();
-    private final Map<Long, Node>               tileNodes = new HashMap<>();
-    private final Map<Long, GridCellController> tileCells = new HashMap<>();
-    private       ResourceBundle                gridCellResources;
-
-    private final DoubleProperty tileSize = new SimpleDoubleProperty(TILE_SIZE);
+    private final Map<Long, PhotoTile>          tiles     = new HashMap<>();
 
     private final Map<String, Image> originals = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
@@ -184,24 +180,24 @@ public class TriageController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        this.gridCellResources = resources;
         wireDragTarget(targetTopLeft, PhotoRefinementState.RATHER_NO);
         wireDragTarget(targetBottomLeft, PhotoRefinementState.NO);
         wireDragTarget(targetTopRight, PhotoRefinementState.RATHER_YES);
         wireDragTarget(targetBottomRight, PhotoRefinementState.YES);
 
-        tileSize.set(TILE_SIZE);
         originals.clear();
+        gridScrollPane.viewportBoundsProperty()
+                      .addListener((_, _, viewport) -> tilesPane.setViewport(viewport));
 
         buildAssignButtons();
         carouselSlider.valueProperty()
-                      .addListener((obs, old, value) -> {
+                      .addListener((_, _, _) -> {
                           if (carouselModeToggle.isSelected()) {
                               renderViewer();
                           }
                       });
-        previousButton.setOnAction(e -> move(-1));
-        nextButton.setOnAction(e -> move(1));
+        previousButton.setOnAction(_ -> move(-1));
+        nextButton.setOnAction(_ -> move(1));
         root.addEventFilter(KeyEvent.KEY_PRESSED, this::onKeyPressed);
         root.addEventFilter(ScrollEvent.SCROLL, this::onScroll);
         updateHint();
@@ -223,8 +219,8 @@ public class TriageController implements Initializable {
         remaining.clear();
         tilesPane.getChildren()
                  .clear();
-        tileNodes.clear();
-        tileCells.clear();
+        tiles.clear();
+        tilesPane.setZoom(1);
         activeIndex = 0;
         windowStart = 0;
         resetZoom();
@@ -267,10 +263,6 @@ public class TriageController implements Initializable {
             GridCellData data = dataById.get(row.getPhotoId());
             if (data != null) {
                 remaining.put(row.getPhotoId(), data);
-                Node tile = buildDraggableTile(row.getPhotoId(), data);
-                tileNodes.put(row.getPhotoId(), tile);
-                tilesPane.getChildren()
-                         .add(tile);
             }
         }
         if (remaining.isEmpty()) {
@@ -279,22 +271,32 @@ public class TriageController implements Initializable {
             advanceGroup();
             return;
         }
+        // Built once all are known: how large to decode them depends on how many there are
+        int decodeSize = remaining.size() <= 4 ? 2000 : remaining.size() <= 24 ? 1200 : 700;
+        remaining.forEach((photoId, data) -> {
+            PhotoTile tile = buildDraggableTile(photoId, data, decodeSize);
+            tiles.put(photoId, tile);
+            tilesPane.getChildren()
+                     .add(tile);
+        });
         renderViewer();
     }
 
-    private Node buildDraggableTile(long photoId, GridCellData data) {
-        LoadedFxml<GridCellController> loaded         = fxmlLoader.load(FxmlView.PHOTO_CELL, gridCellResources);
-        GridCellController             cellController = loaded.controller();
-        cellController.bindThumbnailSize(tileSize);
-        cellController.showPlaceholder(data);
-        cellController.showImage(data);
-        tileCells.put(photoId, cellController);
-        javafx.scene.Parent cellNode = loaded.parent();
-        cellNode.setFocusTraversable(true);
-        cellNode.setOnMousePressed(e -> cellNode.requestFocus()); // shortcuts act on the focused tile
+    private PhotoTile buildDraggableTile(long photoId, GridCellData data, int decodeSize) {
+        PhotoTile         tile  = new PhotoTile(missingMediaService.isMissing(photoId));
+        ZoomablePhotoPane photo = tile.getPhoto();
+        showBestImage(photo, data, decodeSize);
 
-        makeDraggable(cellNode, photoId);
-        cellNode.setOnKeyPressed(e -> {
+        Tooltip tooltip = new Tooltip(data.tooltipText());
+        tooltip.getStyleClass()
+               .add("monospace-text");
+        tooltip.setShowDelay(Duration.millis(500));
+        Tooltip.install(tile, tooltip);
+
+        photo.setOnMousePressed(_ -> tile.requestFocus()); // shortcuts act on the focused tile
+        makeDraggable(photo, photoId);
+        tile.setOnContextMenuRequested(e -> gridContextMenu.show(data.media(), tile, e, null, null));
+        tile.setOnKeyPressed(e -> {
             PhotoRefinementState mapped = stateForShortcutEvent(e, TRIAGE_SHORTCUT_STATES);
             if (mapped == null) {
                 mapped = stateForShortcutEvent(e, VIEWER_SHORTCUT_STATES);
@@ -304,8 +306,7 @@ public class TriageController implements Initializable {
                 e.consume();
             }
         });
-
-        return cellNode;
+        return tile;
     }
 
     private void makeDraggable(Node node, long photoId) {
@@ -322,8 +323,8 @@ public class TriageController implements Initializable {
                 SnapshotParameters parameters = new SnapshotParameters();
                 ImageView          preview    = new ImageView(data.image());
                 preview.setPreserveRatio(true);
-                preview.setFitWidth(TILE_SIZE);
-                preview.setFitHeight(TILE_SIZE);
+                preview.setFitWidth(DRAG_PREVIEW);
+                preview.setFitHeight(DRAG_PREVIEW);
                 db.setDragView(preview.snapshot(parameters, null));
             }
             node.getStyleClass()
@@ -400,7 +401,7 @@ public class TriageController implements Initializable {
     private Node buildViewerSlot(GridCellData data, int index, boolean highlight) {
         ZoomablePhotoPane pane = new ZoomablePhotoPane();
         viewerPanes.add(pane);
-        showBestImage(pane, data);
+        showBestImage(pane, data, DECODE_SIZE);
         pane.setView(zoom, panX, panY);
         makeDraggable(pane, data.mediaId());
         pane.setOnMousePressed(e -> {
@@ -415,7 +416,7 @@ public class TriageController implements Initializable {
                 applyZoom();
             }
         });
-        pane.setOnMouseClicked(e -> {
+        pane.setOnMouseClicked(_ -> {
             if (activeIndex != index) {
                 activeIndex = index;
                 renderViewer();
@@ -431,10 +432,8 @@ public class TriageController implements Initializable {
         return frame;
     }
 
-    /**
-     * The thumbnail at once, replaced by the original as soon as that has decoded.
-     */
-    private void showBestImage(ZoomablePhotoPane pane, GridCellData data) {
+    /** The thumbnail at once, replaced by the original as soon as that has decoded. */
+    private void showBestImage(ZoomablePhotoPane pane, GridCellData data, int decodeSize) {
         Image thumbnail = data.image();
         pane.show(thumbnail, 0); // thumbnails are already upright
 
@@ -443,12 +442,12 @@ public class TriageController implements Initializable {
         if (path == null || data.isVideo() || !new File(path).isFile()) {
             return;
         }
-        Image original = originals.computeIfAbsent(path, p -> new Image(new File(p).toURI()
-                                                                                   .toString(),
-                DECODE_SIZE, DECODE_SIZE, true, true, true));
-        Integer degrees = data.media()
-                              .getRotationDegrees();
-        double rotation = degrees == null ? 0 : degrees;
+        Image original = originals.computeIfAbsent(decodeSize + " " + path,
+                _ -> new Image(new File(path).toURI()
+                                             .toString(), decodeSize, decodeSize, true, true, true));
+        Integer degrees  = data.media()
+                               .getRotationDegrees();
+        double  rotation = degrees == null ? 0 : degrees;
         if (original.getProgress() >= 1) {
             if (!original.isError()) {
                 pane.show(original, rotation);
@@ -456,9 +455,9 @@ public class TriageController implements Initializable {
             return;
         }
         original.progressProperty()
-                .addListener((obs, old, progress) -> {
+                .addListener((_, _, progress) -> {
                     // Formats JavaFX cannot decode (e.g. RAW) end in an error: keep the thumbnail
-                    if (progress.doubleValue() >= 1 && !original.isError() && viewerPanes.contains(pane)) {
+                    if (progress.doubleValue() >= 1 && !original.isError()) {
                         pane.show(original, rotation);
                     }
                 });
@@ -509,7 +508,7 @@ public class TriageController implements Initializable {
             panY = Math.clamp(panY, -limit, limit);
             applyZoom();
         } else {
-            tileSize.set(Math.clamp(tileSize.get() * factor, TILE_SIZE_MIN, TILE_SIZE_MAX));
+            tilesPane.setZoom(Math.clamp(tilesPane.zoom() * factor, GRID_ZOOM_MIN, GRID_ZOOM_MAX));
         }
         event.consume(); // otherwise the grid scrolls while zooming
     }
@@ -546,7 +545,7 @@ public class TriageController implements Initializable {
         button.getStyleClass()
               .add(CssClasses.STATE_BADGE_PREFIX + state.getCssSuffix());
         button.setFocusTraversable(false);
-        button.setOnAction(e -> applyToActive(state, othersNo));
+        button.setOnAction(_ -> applyToActive(state, othersNo));
         return button;
     }
 
@@ -571,12 +570,19 @@ public class TriageController implements Initializable {
         shortcutHintLabel.setText((grid ? "Drag a photo to a corner, or click it and press — " : "Drag to a corner, or press — ")
                 + "No: " + keys.get(0) + "  Rather No: " + keys.get(1)
                 + "  Rather Yes: " + keys.get(2) + "  Yes: " + keys.get(3)
-                + (grid ? "  ·  Ctrl+scroll: tile size" : "  ·  Arrows: previous/next  ·  Ctrl+scroll: zoom  ·  Ctrl+drag: pan"));
+                + (grid ? "  ·  Ctrl+scroll: photo size" : "  ·  Arrows: previous/next  ·  Ctrl+scroll: zoom  ·  Ctrl+drag: pan"));
     }
 
     @EventListener
     public void onThumbnailReady(ThumbnailsReadyEvent event) {
-        thumbnailUtils.updateThumbnailImage(tileCells, remaining::get, event);
+        thumbnailUtils.updateThumbnails(remaining::get, data -> {
+            PhotoTile tile = tiles.get(data.mediaId());
+            // Never replaces the original, if that is shown already
+            if (tile != null && tile.getPhoto().image() == null) {
+                tile.getPhoto()
+                    .show(data.image(), 0);
+            }
+        }, event);
     }
 
     private static final Map<ShortcutAction, PhotoRefinementState> TRIAGE_SHORTCUT_STATES = Map.of(
@@ -689,8 +695,7 @@ public class TriageController implements Initializable {
 
     private void removeFromGroup(long photoId) {
         remaining.remove(photoId);
-        tileCells.remove(photoId);
-        Node tile = tileNodes.remove(photoId);
+        PhotoTile tile = tiles.remove(photoId);
         if (tile != null) {
             tilesPane.getChildren()
                      .remove(tile);

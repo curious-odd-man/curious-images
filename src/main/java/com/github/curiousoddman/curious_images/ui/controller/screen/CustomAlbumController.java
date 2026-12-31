@@ -17,6 +17,7 @@ import com.github.curiousoddman.curious_images.model.ViewContext;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumPhotoRepository;
 import com.github.curiousoddman.curious_images.persistence.CustomAlbumRepository;
 import com.github.curiousoddman.curious_images.persistence.MediaRepository;
+import com.github.curiousoddman.curious_images.persistence.SceneGroupRepository;
 import com.github.curiousoddman.curious_images.ui.FxmlLoader;
 import com.github.curiousoddman.curious_images.ui.FxmlView;
 import com.github.curiousoddman.curious_images.ui.controller.custom.GridCellController;
@@ -97,6 +98,7 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
     private final MediaRepository            mediaRepository;
     private final CustomAlbumRepository      customAlbumRepository;
     private final CustomAlbumPhotoRepository customAlbumPhotoRepository;
+    private final SceneGroupRepository       sceneGroupRepository;
     private final ShortcutRegistry           shortcutRegistry;
     private final ThumbnailService           thumbnailService;
     private final ThumbnailUtils             thumbnailUtils;
@@ -164,6 +166,21 @@ public class CustomAlbumController implements Initializable, ThumbnailReadyEvent
         sectionsView = new SectionedTileView<>(TILE_SIZE + 24, AlbumTile::new);
         unrefinedPane.getChildren()
                      .add(sectionsView);
+        // Only real scene groups have a numeric key; "Processing..." is not one
+        sectionsView.enableSectionDrag(key -> key instanceof Long,
+                (source, target) -> mergeGroups((Long) source, (Long) target));
+    }
+
+    private void mergeGroups(long sourceGroupId, long targetGroupId) {
+        long albumId = currentAlbumId;
+        Flow.begin()
+            .cancelledBy(albumCancellationToken.snapshot())
+            .bg(() -> {
+                sceneGroupRepository.mergeGroups(albumId, sourceGroupId, targetGroupId);
+                return reloadRows();
+            })
+            .fx(this::applyReloadedRows)
+            .report("Could not merge the groups");
     }
 
     public void loadAlbum(long albumId) {

@@ -13,6 +13,7 @@ public class ZoomablePhotoPane extends Region {
     private final ImageView view = new ImageView();
     private final Rectangle clip = new Rectangle();
 
+    private Runnable onImageSizeChanged = () -> {};
     private double rotation;
     private double zoom = 1;
     /**
@@ -32,7 +33,39 @@ public class ZoomablePhotoPane extends Region {
     public void show(Image image, double rotationDegrees) {
         view.setImage(image);
         rotation = rotationDegrees;
+        imageSizeChanged();
+        if (image != null && image.getProgress() < 1) {
+            // Loading in the background: its size is known only at the end
+            image.progressProperty()
+                 .addListener((obs, old, progress) -> {
+                     if (progress.doubleValue() >= 1 && view.getImage() == image) {
+                         imageSizeChanged();
+                     }
+                 });
+        }
+    }
+
+    public void setOnImageSizeChanged(Runnable listener) {
+        onImageSizeChanged = listener;
+    }
+
+    /** Width / height as displayed; 4:3 while there is nothing to measure. */
+    public double aspect() {
+        Image image = view.getImage();
+        if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0) {
+            return 4.0 / 3;
+        }
+        double aspect = image.getWidth() / image.getHeight();
+        return sideways() ? 1 / aspect : aspect;
+    }
+
+    private void imageSizeChanged() {
         requestLayout();
+        onImageSizeChanged.run();
+    }
+
+    private boolean sideways() {
+        return Math.abs(rotation % 180) == 90;
     }
 
     public Image image() {
@@ -54,7 +87,7 @@ public class ZoomablePhotoPane extends Region {
         clip.setHeight(height);
 
         // A photo turned by 90 or 270 degrees has to fit the pane with its sides swapped
-        boolean sideways = Math.abs(rotation % 180) == 90;
+        boolean sideways = sideways();
         view.setFitWidth(sideways ? height : width);
         view.setFitHeight(sideways ? width : height);
         view.setRotate(rotation);

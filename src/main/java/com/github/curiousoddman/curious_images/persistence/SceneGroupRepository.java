@@ -48,6 +48,19 @@ public class SceneGroupRepository {
     }
 
     /**
+     * Moves every photo of one group into another. This is the user's own decision, the one case
+     * where an assignment changes. The emptied group row stays: a grouping job running right now
+     * may still be about to put a new photo into it.
+     */
+    public void mergeGroups(long customAlbumId, long sourceGroupId, long targetGroupId) {
+        dsl.update(CUSTOM_ALBUM_PHOTO)
+           .set(CUSTOM_ALBUM_PHOTO.SCENE_GROUP_ID, targetGroupId)
+           .where(CUSTOM_ALBUM_PHOTO.CUSTOM_ALBUM_ID.eq(customAlbumId))
+           .and(CUSTOM_ALBUM_PHOTO.SCENE_GROUP_ID.eq(sourceGroupId))
+           .execute();
+    }
+
+    /**
      * Scene group ids in this album that still have at least one {@code Unassigned} photo,
      * ordered by that group's earliest-added photo — the order triage mode (Phase 7) presents
      * groups in.

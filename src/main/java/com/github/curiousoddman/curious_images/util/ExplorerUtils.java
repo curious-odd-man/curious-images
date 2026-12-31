@@ -31,9 +31,12 @@ public class ExplorerUtils {
             return;
         }
         try {
-            String command = "/select,\"" + path.toAbsolutePath() + "\"";
-            log.info("Submitting explorer with {}", command);
-            new ProcessBuilder("explorer.exe", command)
+            // Two arguments, the path quoted by us: given "/select,<path>" as one argument, Java puts
+            // quotes around the whole of it, which Explorer does not understand (it opens Documents).
+            // The quotes are always added because Explorer also splits an unquoted path at commas.
+            String quoted = "\"" + path.toAbsolutePath() + "\"";
+            log.info("Revealing {} in Explorer", quoted);
+            new ProcessBuilder("explorer.exe", "/select,", quoted)
                     .start();
         } catch (IOException e) {
             // explorer.exe can return a non-zero exit code even on success; we don't wait for or

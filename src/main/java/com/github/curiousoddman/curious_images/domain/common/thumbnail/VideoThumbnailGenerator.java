@@ -1,6 +1,7 @@
 package com.github.curiousoddman.curious_images.domain.common.thumbnail;
 
 import lombok.extern.slf4j.Slf4j;
+import com.github.curiousoddman.curious_images.util.FfmpegLogging;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.Frame;
 import org.bytedeco.javacv.Java2DFrameConverter;
@@ -32,6 +33,7 @@ public class VideoThumbnailGenerator {
      * {@code ImageUtils.imageOrCr2Preview}).
      */
     public Optional<BufferedImage> extractFrame(Path videoFile) {
+        FfmpegLogging.errorsOnly();
         try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(videoFile.toString())) {
             grabber.start();
 
